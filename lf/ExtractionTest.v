@@ -1,5 +1,5 @@
 Set Warnings "-notation-overridden,-parsing".
-From Coq Require Export String.
+From Stdlib Require Export String.
 From LF Require Import Extraction.
 
 Parameter MISSING: Type.
@@ -63,6 +63,6 @@ idtac "".
 idtac "********** Advanced **********".
 Abort.
 
-(* 2022-08-08 17:14 *)
+(* 2026-01-07 13:18 *)
 
-(* 2022-08-08 17:14 *)
+(* 2026-01-07 13:18 *)

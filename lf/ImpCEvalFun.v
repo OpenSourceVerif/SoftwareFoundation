@@ -10,12 +10,14 @@
 (* ################################################################# *)
 (** * A Broken Evaluator *)
 
-From Coq Require Import Lia.
-From Coq Require Import Arith.Arith.
-From Coq Require Import Arith.PeanoNat.
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+From Stdlib Require Import Lia.
+From Stdlib Require Import Arith.
+From Stdlib Require Import PeanoNat.
 Import Nat.
-From Coq Require Import Arith.EqNat.
+From Stdlib Require Import EqNat.
 From LF Require Import Imp Maps.
+Local Open Scope com_scope.
 
 (** Here was our first try at an evaluation function for commands,
     omitting [while]. *)
@@ -46,24 +48,24 @@ Fixpoint ceval_step1 (st : state) (c : com) : state :=
           ceval_step1 st <{ c1; while b1 do c1 end }>
         else st
 
-    Coq doesn't accept such a definition ([Error: Cannot guess
+    Rocq doesn't accept such a definition ([Error: Cannot guess
     decreasing argument of fix]) because the function we want to
     define is not guaranteed to terminate. Indeed, the changed
     [ceval_step1] function applied to the [loop] program from [Imp.v]
-    would never terminate. Since Coq is not just a functional
+    would never terminate. Since Rocq is not just a functional
     programming language, but also a consistent logic, any potentially
     non-terminating function needs to be rejected. Here is an
-    invalid(!) Coq program showing what would go wrong if Coq allowed
+    invalid(!) Rocq program showing what would go wrong if Rocq allowed
     non-terminating recursive functions:
 
      Fixpoint loop_false (n : nat) : False := loop_false n.
 
     That is, propositions like [False] would become
     provable (e.g., [loop_false 0] would be a proof of [False]), which
-    would be a disaster for Coq's logical consistency.
+    would be a disaster for Rocq's logical consistency.
 
     Thus, because it doesn't terminate on all inputs, the full version
-    of [ceval_step1] cannot be written in Coq -- at least not without
+    of [ceval_step1] cannot be written in Rocq -- at least not without
     one additional trick... *)
 
 (* ################################################################# *)
@@ -201,11 +203,11 @@ Example example_test_ceval :
      = Some (2, 0, 4).
 Proof. reflexivity. Qed.
 
-(** **** Exercise: 2 stars, standard, especially useful (pup_to_n)
+(** **** Exercise: 1 star, standard, optional (pup_to_n)
 
     Write an Imp program that sums the numbers from [1] to
-   [X] (inclusive: [1 + 2 + ... + X]) in the variable [Y].  Make sure
-   your solution satisfies the test that follows. *)
+   [X] (inclusive -- i.e., [1 + 2 + ... + X]) in the variable [Y].  Make
+   sure your solution satisfies the test that follows. *)
 
 Definition pup_to_n : com
   (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
@@ -214,7 +216,7 @@ Example pup_to_n_1 :
   test_ceval (X !-> 5) pup_to_n
   = Some (0, 15, 0).
 (* FILL IN HERE *) Admitted.
-(* 
+(*
 Proof. reflexivity. Qed.
 *)
 (** [] *)
@@ -290,7 +292,7 @@ Proof.
           injection H1 as H2. rewrite <- H2.
           apply E_WhileFalse. apply Heqr. Qed.
 
-(** **** Exercise: 4 stars, standard (ceval_step__ceval_inf)
+(** **** Exercise: 4 stars, advanced (ceval_step__ceval_inf)
 
     Write an informal proof of [ceval_step__ceval], following the
     usual template.  (The template for case analysis on an inductively
@@ -393,4 +395,4 @@ Proof.
   rewrite E1 in E2. inversion E2. reflexivity.
   lia. lia.  Qed.
 
-(* 2022-08-08 17:13 *)
+(* 2026-01-07 13:18 *)
