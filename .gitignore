@@ -1,3 +1,12 @@
 .CoqMakefile.d
 CoqMakefile
 CoqMakefile.conf
+.vscode/
+*.vo
+*.vos
+*.vok
+*.glob
+.*.aux
+.*.d
+Makefile.coq
+Makefile.coq.conf
