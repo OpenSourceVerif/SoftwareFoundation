@@ -1,8 +1,7 @@
 (** * IndProp: Inductively Defined Propositions *)
 
-Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+Set Warnings "-notation-overridden".
 From LF Require Export Logic.
-From Coq Require Import Lia.
 
 (* ################################################################# *)
 (** * Inductively Defined Propositions *)
@@ -17,102 +16,234 @@ From Coq Require Import Lia.
     To begin, some examples... *)
 
 (* ================================================================= *)
-(** ** The Collatz Conjecture *)
+(** ** Example: The Collatz Conjecture *)
 
 (** The _Collatz Conjecture_ is a famous open problem in number
     theory.
 
-    Its statement is surprisingly simple.  First, we define a function
-    [f] on numbers, as follows: *)
+    Its statement is quite simple.  First, we define a function [csf]
+    on numbers, as follows (where [csf] stands for "Collatz step function"): *)
 
-Fixpoint div2 (n : nat) :=
+Fixpoint div2 (n : nat) : nat :=
   match n with
     0 => 0
   | 1 => 0
   | S (S n) => S (div2 n)
   end.
 
-Definition f (n : nat) :=
+Definition csf (n : nat) : nat :=
   if even n then div2 n
   else (3 * n) + 1.
 
-(** Next, we look at what happens when we repeatedly apply [f] to some
-    given starting number.  For example, [f 12] is [6], and [f 6] is
-    [3], so by repeatedly applying [f] we get the sequence [12, 6, 3,
-    10, 5, 16, 8, 4, 2, 1].
+(** Next, we look at what happens when we repeatedly apply [csf] to
+    some given starting number.  For example, [csf 12] is [6], and
+    [csf 6] is [3], so by repeatedly applying [csf] we get the
+    sequence [12, 6, 3, 10, 5, 16, 8, 4, 2, 1].
 
     Similarly, if we start with [19], we get the longer sequence [19,
     58, 29, 88, 44, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8,
     4, 2, 1].
 
     Both of these sequences eventually reach [1].  The question posed
-    by Collatz was: Does the sequence starting from _any_ natural
-    number eventually reach [1]? *)
+    by Collatz was: Is the sequence starting from _any_ positive
+    natural number guaranteed to reach [1] eventually? *)
 
-(** To formalize this question in Coq, we might try to define a
-    recursive _function_ that computes the total number of steps that
-    it takes for such a sequence to reach [1]. *)
+(** To formalize this question in Rocq, we might try to define a
+    recursive _function_ that calculates the total number of steps
+    that it takes for such a sequence to reach [1]. *)
 
-Fail Fixpoint reaches_1_in (n : nat) :=
+Fail Fixpoint reaches1_in (n : nat) : nat :=
   if n =? 1 then 0
-  else 1 + reaches_1_in (f n).
+  else 1 + reaches1_in (csf n).
 
-(** This definition is rejected by Coq's termination checker, since
-    the argument to the recursive call, [f n], is not "obviously
-    smaller" than [n].
+(** You can write this definition in a standard programming language.
+    This definition is, however, rejected by Rocq's termination
+    checker, since the argument to the recursive call, [csf n], is not
+    "obviously smaller" than [n].
 
-    Indeed, this isn't just a silly limitation of the termination
-    checker.  Functions in Coq are required to be total, and checking
-    that this particular function is total would be equivalent to
-    settling the Collatz conjecture! *)
+    Indeed, this isn't just a pointless limitation: functions in Rocq
+    are required to be total, to ensure logical consistency.
+
+    Moreover, we can't fix it by devising a more clever termination
+    checker: deciding whether this particular function is total
+    would be equivalent to settling the Collatz conjecture! *)
+
+(** Another idea could be to express the concept of "eventually
+    reaches [1] in the Collatz sequence" as an _recursively defined
+    property_ of numbers [Collatz_holds_for : nat -> Prop]. *)
+
+Fail Fixpoint Collatz_holds_for (n : nat) : Prop :=
+  match n with
+  | 0 => False
+  | 1 => True
+  | _ => if even n then Collatz_holds_for (div2 n)
+                   else Collatz_holds_for ((3 * n) + 1)
+  end.
+
+(** This recursive function is also rejected by the termination
+    checker, since, while we could in principle convince Rocq that
+    [div2 n] is smaller than [n], we certainly can't convince it that
+    [(3 * n) + 1] is smaller than [n]! *)
 
 (** Fortunately, there is another way to do it: We can express the
-    concept "reaches [1] eventually" as an _inductively defined
-    property_ of numbers: *)
+    concept "reaches [1] eventually in the Collatz sequence" as an
+    _inductively defined property_ of numbers. Intuitively, this
+    property is defined by a set of rules:
 
-Inductive reaches_1 : nat -> Prop :=
-  | term_done : reaches_1 1
-  | term_more (n : nat) : reaches_1 (f n) -> reaches_1 n.
+                  ------------------- (Chf_one)
+                  Collatz_holds_for 1
 
-(** The details of such definitions are written will be explained
-    below; for the moment, the way to read this one is: "The number
-    [1] reaches [1], and any number [n] reaches [1] if [f n] does." *)
+     even n = true      Collatz_holds_for (div2 n)
+     --------------------------------------------- (Chf_even)
+                     Collatz_holds_for n
+
+     even n = false    Collatz_holds_for ((3 * n) + 1)
+     ------------------------------------------------- (Chf_odd)
+                    Collatz_holds_for n
+
+    So there are three ways to prove that a number [n] eventually
+    reaches 1 in the Collatz sequence:
+        - [n] is 1;
+        - [n] is even and [div2 n] eventually reaches 1;
+        - [n] is odd and [(3 * n) + 1] eventually reaches 1.
+*)
+(** We can prove that a number reaches 1 by constructing a (finite)
+    derivation using these rules. For instance, here is the derivation
+    proving that 12 reaches 1 (where we left out the evenness/oddness
+    premises):
+
+                    ———————————————————— (Chf_one)
+                    Collatz_holds_for 1
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 2
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 4
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 8
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 16
+                    ———————————————————— (Chf_odd)
+                    Collatz_holds_for 5
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 10
+                    ———————————————————— (Chf_odd)
+                    Collatz_holds_for 3
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 6
+                    ———————————————————— (Chf_even)
+                    Collatz_holds_for 12
+*)
+
+(** Formally in Rocq, the [Collatz_holds_for] property is
+    _inductively defined_: *)
+
+Inductive Collatz_holds_for : nat -> Prop :=
+  | Chf_one : Collatz_holds_for 1
+  | Chf_even (n : nat) : even n = true ->
+                         Collatz_holds_for (div2 n) ->
+                         Collatz_holds_for n
+  | Chf_odd (n : nat) :  even n = false ->
+                         Collatz_holds_for ((3 * n) + 1) ->
+                         Collatz_holds_for n.
+
+(** What we've done here is to use Rocq's [Inductive] definition
+    mechanism to characterize the property "Collatz holds for..." by
+    stating three different ways in which it can hold: (1) Collatz
+    holds for [1], (2) if Collatz holds for [div2 n] and [n] is even
+    then Collatz holds for [n], and (3) if Collatz holds for [(3 * n)
+    + 1] and [n] is odd then Collatz holds for [n]. This Rocq definition
+    directly corresponds to the three rules we wrote informally above. *)
+
+(** For particular numbers, we can now prove that the Collatz sequence
+    reaches [1] (we'll look more closely at how it works a bit later
+    in the chapter): *)
+
+Example Collatz_holds_for_12 : Collatz_holds_for 12.
+Proof.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_odd. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_odd. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_even. reflexivity. simpl.
+  apply Chf_one.
+Qed.
 
 (** The Collatz conjecture then states that the sequence beginning
-    from _any_ number reaches [1]: *)
+    from _any_ positive number reaches [1]: *)
 
-Conjecture collatz : forall n, reaches_1 n.
+Conjecture collatz : forall n, n <> 0 -> Collatz_holds_for n.
 
 (** If you succeed in proving this conjecture, you've got a bright
-    future as a number theorist.  But don't spend too long on it --
-    it's been open since 1937! *)
+    future as a number theorist!  But don't spend too long on it --
+    it's been open since 1937. *)
 
 (* ================================================================= *)
-(** ** Transitive Closure *)
+(** ** Example: Binary relation for comparing numbers *)
 
-(** A binary _relation_ on a set [X] is a family of propositions
-    parameterized by two elements of [X] -- i.e., a proposition about
-    pairs of elements of [X].  *)
+(** A binary _relation_ on a set [X] has Rocq type [X -> X -> Prop].
+    This is a family of propositions parameterized by two elements of
+    [X] -- i.e., a proposition about pairs of elements of [X]. *)
 
-(** For example, a familiar binary relation on [nat] is [le], the
-    less-than-or-equal-to relation. *)
+(** For example, one familiar binary relation on [nat] is [le : nat ->
+    nat -> Prop], the less-than-or-equal-to relation, which can be
+    inductively defined by the following two rules: *)
+
+(**
+
+                           ------ (le_n)
+                           le n n
+
+                           le n m
+                         ---------- (le_S)
+                         le n (S m)
+*)
+(** These rules say that there are two ways to show that a
+    number is less than or equal to another: either observe that they
+    are the same number, or, if the second has the form [S m], give
+    evidence that the first is less than or equal to [m]. *)
+
+(** This corresponds to the following inductive definition in Rocq: *)
 
 Module LePlayground.
-
-(** The following definition says that there are two ways to
-    show that one number is less than or equal to another: either
-    observe that they are the same number, or, if the second has the
-    form [S m], give evidence that the first is less than or equal to
-    [m]. *)
 
 Inductive le : nat -> nat -> Prop :=
   | le_n (n : nat)   : le n n
   | le_S (n m : nat) : le n m -> le n (S m).
 
+Notation "n <= m" := (le n m) (at level 70).
+
+(** This definition is a bit simpler and more elegant than the Boolean function
+    [leb] we defined in [Basics]. As usual, [le] and [leb] are
+    equivalent, and there is an exercise about that later. *)
+
+Example le_3_5 : 3 <= 5.
+Proof.
+  apply le_S. apply le_S. apply le_n. Qed.
+
 End LePlayground.
 
-(** The _transitive closure_ of a relation [R] is the smallest
-    relation that contains [R] and that is transitive.  *)
+(* ================================================================= *)
+(** ** Example: Transitive Closure *)
+
+(** Another example: The _reflexive and transitive closure_ of a
+    relation [R] is the smallest relation that contains [R] and that
+    is reflexive and transitive. This can be defined by the following
+    three rules (where we added a reflexivity rule to [clos_trans]):
+
+                     R x y
+                ---------------- (t_step)
+                clos_trans R x y
+
+       clos_trans R x y    clos_trans R y z
+       ------------------------------------ (t_trans)
+                clos_trans R x z
+
+    In Rocq this looks as follows:
+*)
 
 Inductive clos_trans {X: Type} (R: X->X->Prop) : X->X->Prop :=
   | t_step (x y : X) :
@@ -123,31 +254,148 @@ Inductive clos_trans {X: Type} (R: X->X->Prop) : X->X->Prop :=
       clos_trans R y z ->
       clos_trans R x z.
 
-(** **** Exercise: 1 star, standard, optional (close_refl_trans)
+(** For example, suppose we define a "parent of" relation on a group
+    of people... *)
 
-    How would you modify this definition so that it defines _reflexive
-    and_ transitive closure?  How about reflexive, symmetric, and
-    transitive closure? *)
+Inductive Person : Type := Sage | Cleo | Ridley | Moss.
+
+Inductive parent_of : Person -> Person -> Prop :=
+  po_SC : parent_of Sage Cleo
+| po_SR : parent_of Sage Ridley
+| po_CM : parent_of Cleo Moss.
+
+(** In this example, [Sage] is a parent of both [Cleo] and
+    [Ridley]; and [Cleo] is a parent of [Moss]. *)
+
+(** The [parent_of] relation is not transitive, but we can define
+   an "ancestor of" relation as its transitive closure: *)
+
+Definition ancestor_of : Person -> Person -> Prop :=
+  clos_trans parent_of.
+
+(** Here is a derivation showing that Sage is an ancestor of Moss:
+
+ ———————————————————(po_SC)     ———————————————————(po_CM)
+ parent_of Sage Cleo            parent_of Cleo Moss
+—————————————————————(t_step)  —————————————————————(t_step)
+ancestor_of Sage Cleo          ancestor_of Cleo Moss
+————————————————————————————————————————————————————(t_trans)
+                ancestor_of Sage Moss
+*)
+
+Example ancestor_of_ex : ancestor_of Sage Moss.
+Proof.
+  unfold ancestor_of. apply t_trans with Cleo.
+  - apply t_step. apply po_SC.
+  - apply t_step. apply po_CM. Qed.
+
+(** Computing the transitive closure can be undecidable even for
+    a relation R that is decidable (e.g., the [cms] relation below), so in
+    general we can't expect to define transitive closure as a boolean
+    function. Fortunately, Rocq allows us to define transitive closure
+    as an inductive relation.
+
+    The transitive closure of a binary relation cannot, in general, be
+    expressed in first-order logic. The logic of Rocq is, however, much
+    more powerful, and can easily define such inductive relations. *)
+
+(* ================================================================= *)
+(** ** Example: Reflexive and Transitive Closure *)
+
+(** As another example, the _reflexive and transitive closure_
+    of a relation [R] is the
+    smallest relation that contains [R] and that is reflexive and
+    transitive. This can be defined by the following three rules
+    (where we added a reflexivity rule to [clos_trans]):
+
+                        R x y
+                --------------------- (rt_step)
+                clos_refl_trans R x y
+
+                --------------------- (rt_refl)
+                clos_refl_trans R x x
+
+     clos_refl_trans R x y    clos_refl_trans R y z
+     ---------------------------------------------- (rt_trans)
+                clos_refl_trans R x z
+*)
+
+Inductive clos_refl_trans {X: Type} (R: X->X->Prop) : X->X->Prop :=
+  | rt_step (x y : X) :
+      R x y ->
+      clos_refl_trans R x y
+  | rt_refl (x : X) :
+      clos_refl_trans R x x
+  | rt_trans (x y z : X) :
+      clos_refl_trans R x y ->
+      clos_refl_trans R y z ->
+      clos_refl_trans R x z.
+
+(** For instance, this enables an equivalent definition of the Collatz
+    conjecture.  First we define a binary relation corresponding to
+    the "Collatz step function" [csf]: *)
+
+Definition cs (n m : nat) : Prop := csf n = m.
+
+(** This Collatz step relation can be used in conjunction with the
+    reflexive and transitive closure operation to define a _Collatz
+    multi-step_ ([cms]) relation, expressing that a number [n]
+    reaches another number [m] in zero or more Collatz steps: *)
+
+Definition cms n m := clos_refl_trans cs n m.
+Conjecture collatz' : forall n, n <> 0 -> cms n 1.
+
+(** This [cms] relation defined in terms of
+    [clos_refl_trans] allows for more interesting derivations than the
+    linear ones of the directly-defined [Collatz_holds_for] relation:
+
+csf 16 = 8         csf 8 = 4         csf 4 = 2         csf 2 = 1
+————————(rt_step)  ———————(rt_step)  ———————(rt_step)  ———————(rt_step)
+cms 16 8           cms 8 4           cms 4 2           cms 2 1
+—————————————————————————(rt_trans)  ————————————————————————(rt_trans)
+        cms 16 4                              cms 4 1
+        —————————————————————————————————————————————(rt_trans)
+                           cms 16 1
+*)
+
+(** **** Exercise: 1 star, standard, optional (clos_refl_trans_sym)
+
+    How would you modify the [clos_refl_trans] definition above so as
+    to define the reflexive, symmetric, and transitive closure? *)
 
 (* FILL IN HERE
 
     [] *)
 
 (* ================================================================= *)
-(** ** Permutations *)
+(** ** Example: Permutations *)
 
 (** The familiar mathematical concept of _permutation_ also has an
     elegant formulation as an inductive relation.  For simplicity,
     let's focus on permutations of lists with exactly three
-    elements. *)
+    elements.
 
-Inductive Perm3 {X : Type} : list X -> list X -> Prop :=
-  | perm3_swap12 (a b c : X) :
-      Perm3 [a;b;c] [b;a;c]
-  | perm3_swap23 (a b c : X) :
-      Perm3 [a;b;c] [a;c;b]
-  | perm3_trans (l1 l2 l3 : list X) :
-      Perm3 l1 l2 -> Perm3 l2 l3 -> Perm3 l1 l3.
+    We can define such permulations by the following rules:
+
+               --------------------- (perm3_swap12)
+               Perm3 [a;b;c] [b;a;c]
+
+               --------------------- (perm3_swap23)
+               Perm3 [a;b;c] [a;c;b]
+
+            Perm3 l1 l2       Perm3 l2 l3
+            ----------------------------- (perm3_trans)
+                     Perm3 l1 l3
+
+    For instance we can derive [Perm3 [1;2;3] [3;2;1]] as follows:
+
+    ————————(perm_swap12)  —————————————————————(perm_swap23)
+    Perm3 [1;2;3] [2;1;3]  Perm3 [2;1;3] [2;3;1]
+    ——————————————————————————————(perm_trans)  ————————————(perm_swap12)
+        Perm3 [1;2;3] [2;3;1]                   Perm [2;3;1] [3;2;1]
+        —————————————————————————————————————————————————————(perm_trans)
+                          Perm3 [1;2;3] [3;2;1]
+*)
 
 (** This definition says:
       - If [l2] can be obtained from [l1] by swapping the first and
@@ -157,48 +405,72 @@ Inductive Perm3 {X : Type} : list X -> list X -> Prop :=
       - If [l2] is a permutation of [l1] and [l3] is a permutation of
         [l2], then [l3] is a permutation of [l1]. *)
 
+(** In Rocq [Perm3] is given the following inductive definition: *)
+
+Inductive Perm3 {X : Type} : list X -> list X -> Prop :=
+  | perm3_swap12 (a b c : X) :
+      Perm3 [a;b;c] [b;a;c]
+  | perm3_swap23 (a b c : X) :
+      Perm3 [a;b;c] [a;c;b]
+  | perm3_trans (l1 l2 l3 : list X) :
+      Perm3 l1 l2 -> Perm3 l2 l3 -> Perm3 l1 l3.
+
 (** **** Exercise: 1 star, standard, optional (perm)
 
     According to this definition, is [[1;2;3]] a permutation of
-    [[3;2;1]]?  Is [[1;2;3]] a permutation of itself? *)
+    itself? *)
 
 (* FILL IN HERE
 
     [] *)
 
 (* ================================================================= *)
-(** ** Evenness (yet again) *)
+(** ** Example: Evenness (yet again) *)
 
 (** We've already seen two ways of stating a proposition that a number
     [n] is even: We can say
 
-      (1) [even n = true], or
+      (1) [even n = true] (using the recursive boolean function [even]), or
 
-      (2) [exists k, n = double k].
+      (2) [exists k, n = double k] (using an existential quantifier). *)
 
-    A third possibility, which we'll use as a running example for the
-    rest of this chapter, is to say that [n] is even if we can
-    _establish_ its evenness from the following rules:
+(** A third possibility, which we'll use as a simple running example
+    in this chapter, is to say that a number is even if we can
+    _establish_ its evenness from the following two rules:
 
+                          ---- (ev_0)
+                          ev 0
+
+                          ev n
+                      ------------ (ev_SS)
+                      ev (S (S n))
+*)
+
+(** Intuitively these rules say that:
        - The number [0] is even.
        - If [n] is even, then [S (S n)] is even. *)
 
 (** (Defining evenness in this way may seem a bit confusing,
-    since we have already seen another perfectly good way of doing
-    it -- "[n] is even if it is equal to the result of doubling some
-    number". But it makes a convenient running example because it is
-    simple and compact.) *)
+    since we have already seen two perfectly good ways of doing
+    it. It makes a convenient running example because it is
+    simple and compact, but we will soon return to the more compelling
+    examples above.) *)
 
-(** To illustrate how this new definition of evenness works,
-    let's imagine using it to show that [4] is even. First, we give
-    the rules names for easy reference:
-       - Rule [ev_0]: The number [0] is even.
-       - Rule [ev_SS]: If [n] is even, then [S (S n)] is even.
+(** To illustrate how this new definition of evenness works, let's
+    imagine using it to show that [4] is even:
 
-    Now, by rule [ev_SS], it suffices to show that [2] is even. This,
-    in turn, is again guaranteed by rule [ev_SS], as long as we can
-    show that [0] is even. But this last fact follows directly from
-    the [ev_0] rule. *)
+                           ———— (ev_0)
+                           ev 0
+                       ———————————— (ev_SS)
+                       ev (S (S 0))
+                   ———————————————————— (ev_SS)
+                   ev (S (S (S (S 0))))
+*)
+
+(** In words, to show that [4] is even, by rule [ev_SS], it
+   suffices to show that [2] is even. This, in turn, is again
+   guaranteed by rule [ev_SS], as long as we can show that [0] is
+   even. But this last fact follows directly from the [ev_0] rule. *)
 
 (** We can translate the informal definition of evenness from above
     into a formal [Inductive] declaration, where each "way that a
@@ -208,17 +480,18 @@ Inductive ev : nat -> Prop :=
   | ev_0                       : ev 0
   | ev_SS (n : nat) (H : ev n) : ev (S (S n)).
 
-(** This definition is interestingly different from previous uses of
-    [Inductive].  For one thing, we are defining not a [Type] (like
-    [nat]) or a function yielding a [Type] (like [list]), but rather a
-    function from [nat] to [Prop] -- that is, a property of numbers.
-    But what is really new is that, because the [nat] argument of [ev]
-    appears to the _right_ of the colon on the first line, it is
-    allowed to take _different_ values in the types of different
-    constructors: [0] in the type of [ev_0] and [S (S n)] in the type
-    of [ev_SS].  Accordingly, the type of each constructor must be
-    specified explicitly (after a colon), and each constructor's type
-    must have the form [ev n] for some natural number [n].
+(** Such definitions are interestingly different from previous uses of
+    [Inductive] for defining inductive datatypes like [nat] or [list].
+    For one thing, we are defining not a [Type] (like [nat]) or a
+    function yielding a [Type] (like [list]), but rather a function
+    from [nat] to [Prop] -- that is, a property of numbers. But what
+    is really new is that, because the [nat] argument of [ev] appears
+    to the _right_ of the colon on the first line, it is allowed to
+    take _different_ values in the types of different constructors:
+    [0] in the type of [ev_0] and [S (S n)] in the type of [ev_SS].
+    Accordingly, the type of each constructor must be specified
+    explicitly (after a colon), and each constructor's type must have
+    the form [ev n] for some natural number [n].
 
     In contrast, recall the definition of [list]:
 
@@ -226,7 +499,7 @@ Inductive ev : nat -> Prop :=
       | nil
       | cons (x : X) (l : list X).
 
-    or equivalently:
+    or (equivalently but more explicitly):
 
     Inductive list (X:Type) : Type :=
       | nil                       : list X
@@ -252,13 +525,26 @@ Fail Inductive wrong_ev (n : nat) : Prop :=
     parameter, while in [Inductive ev : nat -> Prop := ...], the
     unnamed [nat] argument is an index. *)
 
-(** We can think of this as defining a Coq property [ev : nat ->
-    Prop], together with "evidence constructors" [ev_0 : ev 0] and
-    [ev_SS : forall n, ev n -> ev (S (S n))]. *)
+(** We can think of the inductive definition of [ev] as defining a
+    Rocq property [ev : nat -> Prop], together with two "evidence
+    constructors": *)
+
+Check ev_0 : ev 0.
+Check ev_SS : forall (n : nat), ev n -> ev (S (S n)).
+
+(** Indeed, Rocq also accepts the following equivalent definition of [ev]: *)
+
+Module EvPlayground.
+
+Inductive ev : nat -> Prop :=
+  | ev_0  : ev 0
+  | ev_SS : forall (n : nat), ev n -> ev (S (S n)).
+
+End EvPlayground.
 
 (** These evidence constructors can be thought of as "primitive
-    evidence of evenness", and they can be used just like proven
-    theorems.  In particular, we can use Coq's [apply] tactic with the
+    evidence of evenness", and they can be used later on just like proven
+    theorems.  In particular, we can use Rocq's [apply] tactic with the
     constructor names to obtain evidence for [ev] of particular
     numbers... *)
 
@@ -286,6 +572,52 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
+(* ================================================================= *)
+(** ** Constructing Evidence for Permutations *)
+
+(** Similarly we can apply the evidence constructors to obtain
+    evidence of [Perm3 [1;2;3] [3;2;1]]: *)
+
+Lemma Perm3_rev : Perm3 [1;2;3] [3;2;1].
+Proof.
+  apply perm3_trans with (l2:=[2;3;1]).
+  - apply perm3_trans with (l2:=[2;1;3]).
+    + apply perm3_swap12.
+    + apply perm3_swap23.
+  - apply perm3_swap12.
+Qed.
+
+(** And again we can equivalently use function application syntax to
+    combine several constructors. (Note that the Rocq type checker can
+    infer not only types, but also nats and lists, when they are clear
+    from the context.) *)
+
+Lemma Perm3_rev' : Perm3 [1;2;3] [3;2;1].
+Proof.
+  apply (perm3_trans _ [2;3;1] _
+          (perm3_trans _ [2;1;3] _
+            (perm3_swap12 _ _ _)
+            (perm3_swap23 _ _ _))
+          (perm3_swap12 _ _ _)).
+Qed.
+
+(** So the informal derivation trees we drew above are not too far
+    from what's happening formally.  Formally we're using the evidence
+    constructors to build _evidence trees_, similar to the finite trees we
+    built using the constructors of data types such as nat, list,
+    binary trees, etc. *)
+
+(** **** Exercise: 1 star, standard (Perm3) *)
+Lemma Perm3_ex1 : Perm3 [1;2;3] [2;3;1].
+Proof.
+  (* FILL IN HERE *) Admitted.
+
+Lemma Perm3_refl : forall (X : Type) (a b c : X),
+  Perm3 [a;b;c] [a;b;c].
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
 (* ################################################################# *)
 (** * Using Evidence in Proofs *)
 
@@ -293,27 +625,27 @@ Proof.
     _destruct_ such evidence, reasoning about how it could have been
     built.
 
-    Introducing [ev] with an [Inductive] declaration tells Coq not
+    Defining [ev] with an [Inductive] declaration tells Rocq not
     only that the constructors [ev_0] and [ev_SS] are valid ways to
     build evidence that some number is [ev], but also that these two
     constructors are the _only_ ways to build evidence that numbers
     are [ev]. *)
 
-(** In other words, if someone gives us evidence [E] for the assertion
+(** In other words, if someone gives us evidence [E] for the proposition
     [ev n], then we know that [E] must be one of two things:
 
-      - [E] is [ev_0] (and [n] is [O]), or
-      - [E] is [ev_SS n' E'] (and [n] is [S (S n')], where [E'] is
-        evidence for [ev n']). *)
+      - [E = ev_0] and [n = O], or
+      - [E = ev_SS n' E'] and [n = S (S n')], where [E'] is
+        evidence for [ev n']. *)
 
 (** This suggests that it should be possible to analyze a
     hypothesis of the form [ev n] much as we do inductively defined
-    data structures; in particular, it should be possible to argue by
+    data structures; in particular, it should be possible to argue either by
     _case analysis_ or by _induction_ on such evidence.  Let's look at a
     few examples to see what this means in practice. *)
 
 (* ================================================================= *)
-(** ** Inversion on Evidence *)
+(** ** Destructing and Inverting Evidence *)
 
 (** Suppose we are proving some fact involving a number [n], and
     we are given [ev n] as a hypothesis.  We already know how to
@@ -326,7 +658,7 @@ Proof.
     characterization that we gave above for evidence of [ev n], using
     [destruct]. *)
 
-Theorem ev_inversion : forall (n : nat),
+Lemma ev_inversion : forall (n : nat),
     ev n ->
     (n = 0) \/ (exists n', n = S (S n') /\ ev n').
 Proof.
@@ -341,18 +673,28 @@ Qed.
     allow us to "invert" some given information to reason about all
     the different ways it could have been derived.
 
-    Here, there are two ways to prove [ev n], and the inversion lemma
-    makes this explicit. *)
+    Here there are two ways to prove [ev n], and the inversion
+    lemma makes this explicit. *)
+
+(** **** Exercise: 1 star, standard (le_inversion)
+
+    Let's prove a similar inversion lemma for [le]. *)
+Lemma le_inversion : forall (n m : nat),
+  le n m ->
+  (n = m) \/ (exists m', m = S m' /\ le n m').
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
 
 (** We can use the inversion lemma that we proved above to help
     structure proofs: *)
 
 Theorem evSS_ev : forall n, ev (S (S n)) -> ev n.
 Proof.
-  intros n H. apply ev_inversion in H.  destruct H as [H0|H1].
+  intros n E. apply ev_inversion in E. destruct E as [H0|H1].
   - discriminate H0.
-  - destruct H1 as [n' [Hnm Hev]]. injection Hnm as Heq.
-    rewrite Heq. apply Hev.
+  - destruct H1 as [n' [Hnn' E']]. injection Hnn' as Hnn'.
+    rewrite Hnn'. apply E'.
 Qed.
 
 (** Note how the inversion lemma produces two subgoals, which
@@ -360,7 +702,7 @@ Qed.
     a contradiction that is discharged with [discriminate].  The
     second subgoal makes use of [injection] and [rewrite].
 
-    Coq provides a handy tactic called [inversion] that factors out
+    Rocq provides a handy tactic called [inversion] that factors out
     this common pattern, saving us the trouble of explicitly stating
     and proving an inversion lemma for every [Inductive] definition we
     make.
@@ -369,12 +711,12 @@ Qed.
     where [n = 0], does not apply and (2) that the [n'] that appears
     in the [ev_SS] case must be the same as [n].  It includes an
     "[as]" annotation similar to [destruct], allowing us to assign
-    names rather than have Coq choose them. *)
+    names rather than have Rocq choose them. *)
 
 Theorem evSS_ev' : forall n,
   ev (S (S n)) -> ev n.
 Proof.
-  intros n E.  inversion E as [| n' E' Heq].
+  intros n E.  inversion E as [| n' E' Hnn'].
   (* We are in the [E = ev_SS n' E'] case now. *)
   apply E'.
 Qed.
@@ -392,8 +734,7 @@ Proof.
 Qed.
 
 Theorem one_not_even' : ~ ev 1.
-Proof.
-  intros H. inversion H. Qed.
+Proof. intros H. inversion H. Qed.
 
 (** **** Exercise: 1 star, standard (inversion_practice)
 
@@ -424,7 +765,7 @@ Proof.
     evidence for arbitrary inductively defined propositions, not just
     equality.  As examples, we'll use it to re-prove some theorems
     from chapter [Tactics].  (Here we are being a bit lazy by
-    omitting the [as] clause from [inversion], thereby asking Coq to
+    omitting the [as] clause from [inversion], thereby asking Rocq to
     choose names for the variables and hypotheses that it introduces.) *)
 
 Theorem inversion_ex1 : forall (n m o : nat),
@@ -450,14 +791,14 @@ Proof.
       - The ones that are left represent the cases that must be proved
         to establish the original goal.  For those, [inversion] adds
         to the proof context all equations that must hold of the
-        arguments given to [P] -- e.g., [S (S n') = n] in the proof of
+        arguments given to [P] -- e.g., [n' = n] in the proof of
         [evSS_ev]). *)
 
-(** The [ev_double] exercise above shows that our new notion of
-    evenness is implied by the two earlier ones (since, by
-    [even_bool_prop] in chapter [Logic], we already know that
-    those are equivalent to each other). To show that all three
-    coincide, we just need the following lemma. *)
+(** The [ev_double] exercise above allows us to easily show that
+    our new notion of evenness is implied by the two earlier ones
+    (since, by [even_bool_prop] in chapter [Logic], we already
+    know that those are equivalent to each other). To show that all
+    three coincide, we just need the following lemma. *)
 
 Lemma ev_Even_firsttry : forall n,
   ev n -> Even n.
@@ -469,8 +810,7 @@ Proof.
     unpromising, because (as we've noted before) the induction
     hypothesis will talk about [n-1] (which is _not_ even!).  Thus, it
     seems better to first try [inversion] on the evidence for [ev].
-    Indeed, the first case can be solved trivially. And we can
-    seemingly make progress on the second case with a helper lemma. *)
+    Indeed, the first case can be solved trivially. *)
 
   intros n E. inversion E as [EQ' | n' E' EQ'].
   - (* E = ev_0 *) exists 0. reflexivity.
@@ -492,7 +832,7 @@ Proof.
         exists k', n' = double k',
 
     which is the same as the original statement, but with [n'] instead
-    of [n].  Indeed, it is not difficult to convince Coq that this
+    of [n].  Indeed, it is not difficult to convince Rocq that this
     intermediate result would suffice. *)
     assert (H: (exists k', n' = double k')
                -> (exists n0, S (S n') = double n0)).
@@ -513,14 +853,14 @@ Abort.
 (* ================================================================= *)
 (** ** Induction on Evidence *)
 
-(** If this story feels familiar, it is no coincidence: We've
+(** If this story feels familiar, it is no coincidence: We
     encountered similar problems in the [Induction] chapter, when
     trying to use case analysis to prove results that required
     induction.  And once again the solution is... induction! *)
 
 (** The behavior of [induction] on evidence is the same as its
-    behavior on data: It causes Coq to generate one subgoal for each
-    constructor that could have used to build that evidence, while
+    behavior on data: It causes Rocq to generate one subgoal for each
+    constructor that could have been used to build that evidence, while
     providing an induction hypothesis for each recursive occurrence of
     the property in question.
 
@@ -539,19 +879,16 @@ Abort.
 Lemma ev_Even : forall n,
   ev n -> Even n.
 Proof.
-  intros n E.
+  unfold Even. intros n E.
   induction E as [|n' E' IH].
   - (* E = ev_0 *)
-    unfold Even. exists 0. reflexivity.
-  - (* E = ev_SS n' E'
-       with IH : Even E' *)
-    unfold Even in IH.
-    destruct IH as [k Hk].
-    rewrite Hk.
-    unfold Even. exists (S k). simpl. reflexivity.
+    exists 0. reflexivity.
+  - (* E = ev_SS n' E',  with IH : Even n' *)
+    destruct IH as [k Hk]. rewrite Hk.
+    exists (S k). simpl. reflexivity.
 Qed.
 
-(** Here, we can see that Coq produced an [IH] that corresponds
+(** Here, we can see that Rocq produced an [IH] that corresponds
     to [E'], the single recursive occurrence of [ev] in its own
     definition.  Since [E'] mentions [n'], the induction hypothesis
     talks about [n'], as opposed to [n] or some other number. *)
@@ -571,35 +908,13 @@ Qed.
     recurring technique across many areas -- in particular for
     formalizing the semantics of programming languages. *)
 
-(** The following exercises provide simple examples of this
+(** The following exercises provide simpler examples of this
     technique, to help you familiarize yourself with it. *)
 
 (** **** Exercise: 2 stars, standard (ev_sum) *)
 Theorem ev_sum : forall n m, ev n -> ev m -> ev (n + m).
 Proof.
   (* FILL IN HERE *) Admitted.
-(** [] *)
-
-(** **** Exercise: 4 stars, advanced, optional (ev'_ev)
-
-    In general, there may be multiple ways of defining a
-    property inductively.  For example, here's a (slightly contrived)
-    alternative definition for [ev]: *)
-
-Inductive ev' : nat -> Prop :=
-  | ev'_0 : ev' 0
-  | ev'_2 : ev' 2
-  | ev'_sum n m (Hn : ev' n) (Hm : ev' m) : ev' (n + m).
-
-(** Prove that this definition is logically equivalent to the old one.
-    To streamline the proof, use the technique (from the [Logic]
-    chapter) of applying theorems to arguments, and note that the same
-    technique works with constructors of inductively defined
-    propositions. *)
-
-Theorem ev'_ev : forall n, ev' n <-> ev n.
-Proof.
- (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 3 stars, advanced, especially useful (ev_ev__ev) *)
@@ -623,8 +938,128 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
+(* ================================================================= *)
+(** ** Multiple Induction Hypotheses *)
+
+(** Recall the definition of the reflexive, transitive, closure of a
+    relation: *)
+
+Module clos_refl_trans_remainder.
+Inductive clos_refl_trans {X: Type} (R: X->X->Prop) : X->X->Prop :=
+  | rt_step (x y : X) :
+      R x y ->
+      clos_refl_trans R x y
+  | rt_refl (x : X) :
+      clos_refl_trans R x x
+  | rt_trans (x y z : X) :
+      clos_refl_trans R x y ->
+      clos_refl_trans R y z ->
+      clos_refl_trans R x z.
+End clos_refl_trans_remainder.
+
+(** Let's say that a relation on a type [X] is _diagonal_ if it
+    refines the identity relation -- i.e., if [R x y] implies [x = y]. *)
+
+Definition isDiagonal {X : Type} (R: X -> X -> Prop) :=
+  forall x y, R x y -> x = y.
+
+(** Now consider the following lemma about diagonal relations: *)
+
+Lemma closure_of_diagonal_is_diagonal: forall X (R: X -> X -> Prop),
+  isDiagonal R ->
+  isDiagonal (clos_refl_trans R).
+Proof.
+  intros X R IsDiag x y H.
+  induction H as [ x y H | x | x y z H IH H' IH' ].
+  (* The two first cases go as you'd expect... *)
+  - specialize (IsDiag x y H). rewrite -> IsDiag. reflexivity.
+  - reflexivity.
+  - (* ...  but something interesting happens here: there are two
+       induction hypotheses, [IH] and [IH']! If you think about it, it
+       is not that weird: we are in the case [srt_trans], which has
+       two recursive components, [H], relating [x] to [y] and [H'],
+       relating [y] to [z]. Hence we may want (and will actually need)
+       an induction hypothesis for [H] and one for [H'] -- they are
+       called [IH] and [IH'] here. In general, Rocq will always
+       generate one induction hypothesis per recursive constructor of
+       the type being inducted over. *)
+   rewrite -> IH, <- IH'. reflexivity.
+Qed.
+
+(** **** Exercise: 4 stars, advanced, optional (ev'_ev)
+
+    In general, there may be multiple ways of defining a
+    property inductively.  For example, here's a (slightly contrived)
+    alternative definition for [ev]: *)
+
+Inductive ev' : nat -> Prop :=
+  | ev'_0 : ev' 0
+  | ev'_2 : ev' 2
+  | ev'_sum n m (Hn : ev' n) (Hm : ev' m) : ev' (n + m).
+
+(** Prove that this definition is logically equivalent to the old one.
+    To streamline the proof, use the technique (from the [Logic]
+    chapter) of applying theorems to arguments, and note that the same
+    technique works with constructors of inductively defined
+    propositions. *)
+
+Theorem ev'_ev : forall n, ev' n <-> ev n.
+Proof.
+ (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** We can do similar inductive proofs on the [Perm3] relation,
+    which we defined earlier as follows: *)
+
+Module Perm3Reminder.
+
+Inductive Perm3 {X : Type} : list X -> list X -> Prop :=
+  | perm3_swap12 (a b c : X) :
+      Perm3 [a;b;c] [b;a;c]
+  | perm3_swap23 (a b c : X) :
+      Perm3 [a;b;c] [a;c;b]
+  | perm3_trans (l1 l2 l3 : list X) :
+      Perm3 l1 l2 -> Perm3 l2 l3 -> Perm3 l1 l3.
+
+End Perm3Reminder.
+
+Lemma Perm3_symm : forall (X : Type) (l1 l2 : list X),
+  Perm3 l1 l2 -> Perm3 l2 l1.
+Proof.
+  intros X l1 l2 E.
+  induction E as [a b c | a b c | l1 l2 l3 E12 IH12 E23 IH23].
+  - apply perm3_swap12.
+  - apply perm3_swap23.
+  - apply (perm3_trans _ l2 _).
+    * apply IH23.
+    * apply IH12.
+Qed.
+
+(** **** Exercise: 2 stars, standard (Perm3_In) *)
+Lemma Perm3_In : forall (X : Type) (x : X) (l1 l2 : list X),
+    Perm3 l1 l2 -> In x l1 -> In x l2.
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 1 star, standard, optional (Perm3_NotIn) *)
+Lemma Perm3_NotIn : forall (X : Type) (x : X) (l1 l2 : list X),
+    Perm3 l1 l2 -> ~In x l1 -> ~In x l2.
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 2 stars, standard, optional (NotPerm3)
+
+    Proving that something is NOT a permutation is quite tricky. Some
+    of the lemmas above, like [Perm3_In] can be useful for this. *)
+Example Perm3_example2 : ~ Perm3 [1;2;3] [1;2;4].
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
 (* ################################################################# *)
-(** * Inductive Relations *)
+(** * Exercising with Inductive Relations *)
 
 (** A proposition parameterized by a number (such as [ev])
     can be thought of as a _property_ -- i.e., it defines
@@ -687,37 +1122,14 @@ Proof.
 
 Definition lt (n m : nat) := le (S n) m.
 
-Notation "m < n" := (lt m n).
+Notation "n < m" := (lt n m).
+
+(** The [>=] operation is defined in terms of [<=]. *)
+
+Definition ge (m n : nat) : Prop := le n m.
+Notation "m >= n" := (ge m n).
 
 End Playground.
-
-(** **** Exercise: 2 stars, standard, optional (total_relation)
-
-    Define an inductive binary relation [total_relation] that holds
-    between every pair of natural numbers. *)
-
-Inductive total_relation : nat -> nat -> Prop :=
-  (* FILL IN HERE *)
-.
-
-Theorem total_relation_is_total : forall n m, total_relation n m.
-  Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
-(** **** Exercise: 2 stars, standard, optional (empty_relation)
-
-    Define an inductive binary relation [empty_relation] (on numbers)
-    that never holds. *)
-
-Inductive empty_relation : nat -> nat -> Prop :=
-  (* FILL IN HERE *)
-.
-
-Theorem empty_relation_is_empty : forall n m, ~ empty_relation n m.
-  Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
 
 (** From the definition of [le], we can sketch the behaviors of
     [destruct], [inversion], and [induction] on a hypothesis [H]
@@ -735,7 +1147,7 @@ Theorem empty_relation_is_empty : forall n m, ~ empty_relation n m.
     we are going to need later in the course.  The proofs make good
     practice exercises. *)
 
-(** **** Exercise: 5 stars, standard, optional (le_and_lt_facts) *)
+(** **** Exercise: 3 stars, standard, especially useful (le_facts) *)
 Lemma le_trans : forall m n o, m <= n -> n <= o -> m <= o.
 Proof.
   (* FILL IN HERE *) Admitted.
@@ -755,15 +1167,13 @@ Theorem Sn_le_Sm__n_le_m : forall n m,
 Proof.
   (* FILL IN HERE *) Admitted.
 
-Theorem lt_ge_cases : forall n m,
-  n < m \/ n >= m.
-Proof.
-  (* FILL IN HERE *) Admitted.
-
 Theorem le_plus_l : forall a b,
   a <= a + b.
 Proof.
   (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 2 stars, standard, especially useful (plus_le_facts1) *)
 
 Theorem plus_le : forall n1 n2 m,
   n1 + n2 <= m ->
@@ -771,11 +1181,14 @@ Theorem plus_le : forall n1 n2 m,
 Proof.
  (* FILL IN HERE *) Admitted.
 
-Theorem add_le_cases : forall n m p q,
+Theorem plus_le_cases : forall n m p q,
   n + m <= p + q -> n <= p \/ m <= q.
   (** Hint: May be easiest to prove by induction on [n]. *)
 Proof.
 (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 2 stars, standard, especially useful (plus_le_facts2) *)
 
 Theorem plus_le_compat_l : forall n m p,
   n <= m ->
@@ -794,6 +1207,13 @@ Theorem le_plus_trans : forall n m p,
   n <= m + p.
 Proof.
   (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 3 stars, standard, optional (lt_facts) *)
+Theorem lt_ge_cases : forall n m,
+  n < m \/ n >= m.
+Proof.
+  (* FILL IN HERE *) Admitted.
 
 Theorem n_lt_m__n_le_m : forall n m,
   n < m ->
@@ -808,7 +1228,7 @@ Proof.
 (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(** **** Exercise: 4 stars, standard, optional (more_le_exercises) *)
+(** **** Exercise: 4 stars, standard, optional (leb_le) *)
 Theorem leb_complete : forall n m,
   n <=? m = true -> n <= m.
 Proof.
@@ -817,7 +1237,6 @@ Proof.
 Theorem leb_correct : forall n m,
   n <= m ->
   n <=? m = true.
-  (** Hint: May be easiest to prove by induction on [m]. *)
 Proof.
   (* FILL IN HERE *) Admitted.
 
@@ -847,8 +1266,7 @@ Inductive R : nat -> nat -> nat -> Prop :=
   | c2 m n o (H : R m     n     o        ) : R (S m) n     (S o)
   | c3 m n o (H : R m     n     o        ) : R m     (S n) (S o)
   | c4 m n o (H : R (S m) (S n) (S (S o))) : R m     n     o
-  | c5 m n o (H : R m     n     o        ) : R n     m     o
-.
+  | c5 m n o (H : R m     n     o        ) : R n     m     o.
 
 (** - Which of the following propositions are provable?
       - [R 1 1 2]
@@ -872,7 +1290,7 @@ Definition manual_grade_for_R_provability : option (nat*string) := None.
 
     The relation [R] above actually encodes a familiar function.
     Figure out which function; then state and prove this equivalence
-    in Coq. *)
+    in Rocq. *)
 
 Definition fR : nat -> nat -> nat
   (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
@@ -884,7 +1302,7 @@ Proof.
 
 End R.
 
-(** **** Exercise: 3 stars, advanced (subsequence)
+(** **** Exercise: 4 stars, advanced (subsequence)
 
     A list is a _subsequence_ of another list if all of the elements
     in the first list occur in the same order in the second list,
@@ -906,8 +1324,10 @@ End R.
       [5;6;2;1;7;3;8].
 
     - Define an inductive proposition [subseq] on [list nat] that
-      captures what it means to be a subsequence. (Hint: You'll need
-      three cases.)
+      captures what it means to be a subsequence.  There are a number
+      of correct ways to do this. You should make sure that your
+      definition behaves correctly on all the positive and negative
+      examples above, but you do not need to prove this formally.
 
     - Prove [subseq_refl] that subsequence is reflexive, that is,
       any list is a subsequence of itself.
@@ -916,9 +1336,9 @@ End R.
       if [l1] is a subsequence of [l2], then [l1] is also a subsequence
       of [l2 ++ l3].
 
-    - (Harder) Prove [subseq_trans] that subsequence is
-      transitive -- that is, if [l1] is a subsequence of [l2] and [l2]
-      is a subsequence of [l3], then [l1] is a subsequence of [l3]. *)
+    - (Harder) Prove [subseq_trans] that subsequence is transitive --
+      that is, if [l1] is a subsequence of [l2] and [l2] is a
+      subsequence of [l3], then [l1] is a subsequence of [l3]. *)
 
 Inductive subseq : list nat -> list nat -> Prop :=
 (* FILL IN HERE *)
@@ -946,7 +1366,7 @@ Proof.
 
 (** **** Exercise: 2 stars, standard, optional (R_provability2)
 
-    Suppose we give Coq the following definition:
+    Suppose we give Rocq the following definition:
 
     Inductive R : nat -> list nat -> Prop :=
       | c1                    : R 0     []
@@ -963,60 +1383,47 @@ Proof.
 
     [] *)
 
-(* ################################################################# *)
-(** * A Digression on Notation *)
+(** **** Exercise: 2 stars, standard, optional (total_relation)
 
-(** There are several equivalent ways of writing inductive
-    types.  We've mostly seen this style... *)
+    Define an inductive binary relation [total_relation] that holds
+    between every pair of natural numbers. *)
 
-Module bin1.
-Inductive bin : Type :=
-  | Z
-  | B0 (n : bin)
-  | B1 (n : bin).
-End bin1.
+Inductive total_relation : nat -> nat -> Prop :=
+  (* FILL IN HERE *)
+.
 
-(** ... which omits the result types because they are all bin. *)
+Theorem total_relation_is_total : forall n m, total_relation n m.
+  Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
 
-(** It is completely equivalent to this... *)
-Module bin2.
-Inductive bin : Type :=
-  | Z : bin
-  | B0 (n : bin) : bin
-  | B1 (n : bin) : bin.
-End bin2.
+(** **** Exercise: 2 stars, standard, optional (empty_relation)
 
-(** ... where we fill them in, and this... *)
+    Define an inductive binary relation [empty_relation] (on numbers)
+    that never holds. *)
 
-Module bin3.
-Inductive bin : Type :=
-  | Z : bin
-  | B0 : bin -> bin
-  | B1 : bin -> bin.
-End bin3.
+Inductive empty_relation : nat -> nat -> Prop :=
+  (* FILL IN HERE *)
+.
 
-(** ... where we put everything on the right of the colon. *)
-
-(** For inductively defined _propositions_, we need to explicitly give
-    the result type for each constructor (because they are not all the
-    same), so the first style doesn't make sense, but we can use
-    either the second or the third interchangeably. *)
+Theorem empty_relation_is_empty : forall n m, ~ empty_relation n m.
+  Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
 
 (* ################################################################# *)
 (** * Case Study: Regular Expressions *)
 
-(** The [ev] property provides a simple example for
-    illustrating inductive definitions and the basic techniques for
-    reasoning about them, but it is not terribly exciting -- after
-    all, it is equivalent to the two non-inductive definitions of
-    evenness that we had already seen, and does not seem to offer any
-    concrete benefit over them.
+(** Many of the examples above were simple and -- in the case of
+    the [ev] property -- even a bit artificial. To give a better sense
+    of the power of inductively defined propositions, we now show how
+    to use them to model a classic concept in computer science:
+    _regular expressions_. *)
 
-    To give a better sense of the power of inductive definitions, we
-    now show how to use them to model a classic concept in computer
-    science: _regular expressions_. *)
+(* ================================================================= *)
+(** ** Definitions *)
 
-(** Regular expressions are a simple language for describing sets of
+(** Regular expressions are a natural language for describing sets of
     strings.  Their syntax is defined as follows: *)
 
 Inductive reg_exp (T : Type) : Type :=
@@ -1036,22 +1443,24 @@ Arguments Star {T} _.
 
 (** Note that this definition is _polymorphic_: Regular
     expressions in [reg_exp T] describe strings with characters drawn
-    from [T] -- that is, lists of elements of [T].
+    from [T] -- which in this exercise we represent as _lists_ with
+    elements from [T]. *)
 
-    (Technical aside: We depart slightly from standard practice in
+(** (Technical aside: We depart slightly from standard practice in
     that we do not require the type [T] to be finite.  This results in
     a somewhat different theory of regular expressions, but the
     difference is not significant for present purposes.) *)
 
-(** We connect regular expressions and strings via the following
-    rules, which define when a regular expression _matches_ some
-    string:
+(** We connect regular expressions and strings by defining when a
+    regular expression _matches_ some string.
 
-      - The expression [EmptySet] does not match any string.
+    Informally this looks as follows:
 
-      - The expression [EmptyStr] matches the empty string [[]].
+      - The regular expression [EmptySet] does not match any string.
 
-      - The expression [Char x] matches the one-character string [[x]].
+      - [EmptyStr] matches the empty string [[]].
+
+      - [Char x] matches the one-character string [[x]].
 
       - If [re1] matches [s1], and [re2] matches [s2],
         then [App re1 re2] matches [s1 ++ s2].
@@ -1068,10 +1477,40 @@ Arguments Star {T} _.
         [Star re] always matches the empty string [[]] no matter what
         [re] is. *)
 
-(** We can easily translate this informal definition into an
-    [Inductive] one as follows.  We use the notation [s =~ re] in
-    place of [exp_match s re].  (By "reserving" the notation before
-    defining the [Inductive], we can use it in the definition.) *)
+(** We can easily translate this intuition into a set of rules,
+    where we write [s =~ re] to say that [re] matches [s]:
+
+                        -------------- (MEmpty)
+                        [] =~ EmptyStr
+
+                        --------------- (MChar)
+                        [x] =~ (Char x)
+
+                    s1 =~ re1     s2 =~ re2
+                  --------------------------- (MApp)
+                  (s1 ++ s2) =~ (App re1 re2)
+
+                           s1 =~ re1
+                     --------------------- (MUnionL)
+                     s1 =~ (Union re1 re2)
+
+                           s2 =~ re2
+                     --------------------- (MUnionR)
+                     s2 =~ (Union re1 re2)
+
+                        --------------- (MStar0)
+                        [] =~ (Star re)
+
+                           s1 =~ re
+                        s2 =~ (Star re)
+                    ----------------------- (MStarApp)
+                    (s1 ++ s2) =~ (Star re)
+*)
+
+(** This directly corresponds to the following [Inductive] definition.
+    We use the notation [s =~ re] in  place of [exp_match s re].
+    (By "reserving" the notation before defining the [Inductive],
+    we can use it in the definition.) *)
 
 Reserved Notation "s =~ re" (at level 80).
 
@@ -1085,7 +1524,7 @@ Inductive exp_match {T} : list T -> reg_exp T -> Prop :=
   | MUnionL s1 re1 re2
                 (H1 : s1 =~ re1)
               : s1 =~ (Union re1 re2)
-  | MUnionR re1 s2 re2
+  | MUnionR s2 re1 re2
                 (H2 : s2 =~ re2)
               : s2 =~ (Union re1 re2)
   | MStar0 re : [] =~ (Star re)
@@ -1097,25 +1536,28 @@ Inductive exp_match {T} : list T -> reg_exp T -> Prop :=
   where "s =~ re" := (exp_match s re).
 
 (** Notice that these rules are not _quite_ the same as the
-    informal ones that we gave at the beginning of the section.
-    First, we don't need to include a rule explicitly stating that no
-    string matches [EmptySet]; we just don't happen to include any
-    rule that would have the effect of some string matching
-    [EmptySet].  (Indeed, the syntax of inductive definitions doesn't
-    even _allow_ us to give such a "negative rule.")
+    intuition that we gave at the beginning of the section. First, we
+    don't need to include a rule explicitly stating that no string is
+    matched by [EmptySet]; indeed, the syntax of inductive definitions
+    doesn't even _allow_ us to give such a "negative rule." We just
+    don't happen to include any rule that would have the effect of
+    [EmptySet] matching some string.
 
-    Second, the informal rules for [Union] and [Star] correspond
+    Second, the intuition we gave for [Union] and [Star] correspond
     to two constructors each: [MUnionL] / [MUnionR], and [MStar0] /
     [MStarApp].  The result is logically equivalent to the original
-    rules but more convenient to use in Coq, since the recursive
+    intuition but more convenient to use in Rocq, since the recursive
     occurrences of [exp_match] are given as direct arguments to the
     constructors, making it easier to perform induction on evidence.
     (The [exp_match_ex1] and [exp_match_ex2] exercises below ask you
     to prove that the constructors given in the inductive declaration
     and the ones that would arise from a more literal transcription of
-    the informal rules are indeed equivalent.)
+    the intuition is indeed equivalent.)
 
     Let's illustrate these rules with a few examples. *)
+
+(* ================================================================= *)
+(** ** Examples *)
 
 Example reg_exp_ex1 : [1] =~ Char 1.
 Proof.
@@ -1131,7 +1573,7 @@ Qed.
 
 (** (Notice how the last example applies [MApp] to the string
     [[1]] directly.  Since the goal mentions [[1; 2]] instead of
-    [[1] ++ [2]], Coq wouldn't be able to figure out how to split
+    [[1] ++ [2]], Rocq wouldn't be able to figure out how to split
     the string on its own.)
 
     Using [inversion], we can also show that certain strings do _not_
@@ -1144,7 +1586,7 @@ Qed.
 
 (** We can define helper functions for writing down regular
     expressions. The [reg_exp_of_list] function constructs a regular
-    expression that matches exactly the list that it receives as an
+    expression that matches exactly the string that it receives as an
     argument: *)
 
 Fixpoint reg_exp_of_list {T} (l : list T) :=
@@ -1165,8 +1607,8 @@ Proof.
 Qed.
 
 (** We can also prove general facts about [exp_match].  For instance,
-    the following lemma shows that every string [s] that matches [re]
-    also matches [Star re]. *)
+    the following lemma shows that every string [s] matched by [re]
+    is also matched by [Star re]. *)
 
 Lemma MStar1 :
   forall T s (re : reg_exp T) ,
@@ -1181,15 +1623,15 @@ Proof.
 Qed.
 
 (** (Note the use of [app_nil_r] to change the goal of the theorem to
-    exactly the same shape expected by [MStarApp].) *)
+    exactly the shape expected by [MStarApp].) *)
 
 (** **** Exercise: 3 stars, standard (exp_match_ex1)
 
-    The following lemmas show that the informal matching rules given
+    The following lemmas show that the intuition about matching given
     at the beginning of the chapter can be obtained from the formal
     inductive definition. *)
 
-Lemma empty_is_empty : forall T (s : list T),
+Lemma EmptySet_is_empty : forall T (s : list T),
   ~ (s =~ EmptySet).
 Proof.
   (* FILL IN HERE *) Admitted.
@@ -1212,14 +1654,28 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
+(** **** Exercise: 2 stars, standard, optional (EmptyStr_not_needed)
+
+    It turns out that the [EmptyStr] constructor is actually not
+   needed, since the regular expression matching the empty string can
+   also be defined from [Star] and [EmptySet]: *)
+Definition EmptyStr' {T:Type} := @Star T (EmptySet).
+
+(** State and prove that this [EmptyStr'] definition matches exactly
+   the same strings as the [EmptyStr] constructor. *)
+
+(* FILL IN HERE
+
+    [] *)
+
 (** Since the definition of [exp_match] has a recursive
     structure, we might expect that proofs involving regular
     expressions will often require induction on evidence. *)
 
 (** For example, suppose we want to prove the following intuitive
-    result: If a regular expression [re] matches some string [s], then
-    all elements of [s] must occur as character literals somewhere in
-    [re].
+    fact: If a string [s] is matched by a regular expression [re],
+    then all elements of [s] must occur as character literals
+    somewhere in [re].
 
     To state this as a theorem, we first define a function [re_chars]
     that lists all characters that occur in a regular expression: *)
@@ -1234,7 +1690,7 @@ Fixpoint re_chars {T} (re : reg_exp T) : list T :=
   | Star re => re_chars re
   end.
 
-(** The main theorem: *)
+(** Now, the main theorem: *)
 
 Theorem in_re_match : forall T (s : list T) (re : reg_exp T) (x : T),
   s =~ re ->
@@ -1245,7 +1701,7 @@ Proof.
   induction Hmatch
     as [| x'
         | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
-        | s1 re1 re2 Hmatch IH | re1 s2 re2 Hmatch IH
+        | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
         | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2].
   (* WORKED IN CLASS *)
   - (* MEmpty *)
@@ -1258,8 +1714,8 @@ Proof.
 
 (** Something interesting happens in the [MApp] case.  We obtain
     _two_ induction hypotheses: One that applies when [x] occurs in
-    [s1] (which matches [re1]), and a second one that applies when [x]
-    occurs in [s2] (which matches [re2]). *)
+    [s1] (which is matched by [re1]), and a second one that applies when [x]
+    occurs in [s2] (matched by [re2]). *)
 
     rewrite In_app_iff in *.
     destruct Hin as [Hin | Hin].
@@ -1325,12 +1781,8 @@ Proof.
 
 (** Now, just doing an [inversion] on [H1] won't get us very far in
     the recursive cases. (Try it!). So we need induction (on
-    evidence!). Here is a naive first attempt.
+    evidence). Here is a naive first attempt. *)
 
-    (We can begin by generalizing [s2], since it's pretty clear that we
-    are going to have to walk over both [s1] and [s2] in parallel.) *)
-
-  generalize dependent s2.
   induction H1
     as [|x'|s1 re1 s2' re2 Hmatch1 IH1 Hmatch2 IH2
         |s1 re1 re2 Hmatch IH|re1 s2' re2 Hmatch IH
@@ -1346,7 +1798,7 @@ Proof.
     [MEmpty]... *)
 
   - (* MEmpty *)
-    simpl. intros s2 H. apply H.
+    simpl. intros H. apply H.
 
 (** ... but most cases get stuck.  For [MChar], for instance, we
     must show
@@ -1356,13 +1808,13 @@ Proof.
 
     which is clearly impossible. *)
 
-  - (* MChar. *) intros s2 H. simpl. (* Stuck... *)
+  - (* MChar. *) intros H. simpl. (* Stuck... *)
 Abort.
 
-(** The problem here is that [induction] over a Prop hypothesis
-    only works properly with hypotheses that are "completely
-    general," i.e., ones in which all the arguments are variables,
-    as opposed to more complex expressions like [Star re].
+(** The problem here is that [induction] over a Prop hypothesis only
+    works properly with hypotheses that are "fully general," i.e.,
+    ones in which all the arguments are just variables, as opposed to more
+    specific expressions like [Star re].
 
     (In this respect, [induction] on evidence behaves more like
     [destruct]-without-[eqn:] than like [inversion].)
@@ -1386,10 +1838,10 @@ Lemma star_app: forall T (s1 s2 : list T) (re re' : reg_exp T),
     Fortunately, there is a better way... *)
 Abort.
 
-(** The tactic [remember e as x] causes Coq to (1) replace all
+(** The tactic [remember e as x eqn:Eq] causes Rocq to (1) replace all
     occurrences of the expression [e] by the variable [x], and (2) add
-    an equation [x = e] to the context.  Here's how we can use it to
-    show the above result: *)
+    an equation [Eq : x = e] to the context.  Here's how we can use it
+    to show the above result: *)
 
 Lemma star_app: forall T (s1 s2 : list T) (re : reg_exp T),
   s1 =~ Star re ->
@@ -1397,17 +1849,16 @@ Lemma star_app: forall T (s1 s2 : list T) (re : reg_exp T),
   s1 ++ s2 =~ Star re.
 Proof.
   intros T s1 s2 re H1.
-  remember (Star re) as re'.
+  remember (Star re) as re' eqn:Eq.
 
-(** We now have [Heqre' : re' = Star re]. *)
+(** We now have [Eq : re' = Star re]. *)
 
-  generalize dependent s2.
   induction H1
     as [|x'|s1 re1 s2' re2 Hmatch1 IH1 Hmatch2 IH2
         |s1 re1 re2 Hmatch IH|re1 s2' re2 Hmatch IH
         |re''|s1 s2' re'' Hmatch1 IH1 Hmatch2 IH2].
 
-(** The [Heqre'] is contradictory in most cases, allowing us to
+(** The [Eq] is contradictory in most cases, allowing us to
     conclude immediately. *)
 
   - (* MEmpty *)  discriminate.
@@ -1416,22 +1867,22 @@ Proof.
   - (* MUnionL *) discriminate.
   - (* MUnionR *) discriminate.
 
-(** The interesting cases are those that correspond to [Star].  Note
-    that the induction hypothesis [IH2] on the [MStarApp] case
-    mentions an additional premise [Star re'' = Star re], which
-    results from the equality generated by [remember]. *)
+(** The interesting cases are those that correspond to [Star]. *)
 
   - (* MStar0 *)
-    injection Heqre' as Heqre''. intros s H. apply H.
+    intros H. apply H.
 
   - (* MStarApp *)
-    injection Heqre' as Heqre''.
-    intros s2 H1. rewrite <- app_assoc.
+    intros H1. rewrite <- app_assoc.
     apply MStarApp.
     + apply Hmatch1.
     + apply IH2.
-      * rewrite Heqre''. reflexivity.
+      * apply Eq.
       * apply H1.
+
+(** Note that the induction hypothesis [IH2] on the [MStarApp] case
+    mentions an additional premise [Star re'' = Star re], which
+    results from the equality generated by [remember]. *)
 Qed.
 
 (** **** Exercise: 4 stars, standard, optional (exp_match_ex2) *)
@@ -1449,21 +1900,22 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(** **** Exercise: 5 stars, advanced (weak_pumping)
+(* ================================================================= *)
+(** ** The "Weak" Pumping Lemma *)
 
-    One of the first really interesting theorems in the theory of
+(** One of the first really interesting theorems in the theory of
     regular expressions is the so-called _pumping lemma_, which
     states, informally, that any sufficiently long string [s] matching
     a regular expression [re] can be "pumped" by repeating some middle
     section of [s] an arbitrary number of times to produce a new
-    string also matching [re].  (For the sake of simplicity in this
-    exercise, we consider a slightly weaker theorem than is usually
+    string also matching [re].  For the sake of simplicity, this
+    exercise considers a slightly weaker theorem than is usually
     stated in courses on automata theory -- hence the name
-    [weak_pumping].)
+    [weak_pumping].  The stronger one can be found below.
 
     To get started, we need to define "sufficiently long."  Since we
     are working in a constructive logic, we actually need to be able
-    to calculate, for each regular expression [re], the minimum length
+    to _calculate_, for each regular expression [re], a minimum length
     for strings [s] to guarantee "pumpability." *)
 
 Module Pumping.
@@ -1513,9 +1965,7 @@ Proof.
   intros T re H.
   assert (Hp1 : pumping_constant re >= 1).
   { apply pumping_constant_ge_1. }
-  inversion Hp1 as [Hp1'| p Hp1' Hp1''].
-  - rewrite H in Hp1'. discriminate Hp1'.
-  - rewrite H in Hp1''. discriminate Hp1''.
+  rewrite H in Hp1. inversion Hp1.
 Qed.
 
 (** Next, it is useful to define an auxiliary function that repeats a
@@ -1562,6 +2012,141 @@ Qed.
     a (constructive!) way to generate strings matching [re] that are
     as long as we like. *)
 
+(** This proof is quite long, so to make it more tractable we've
+    broken it up into a number of sub-proofs, which we then assemble
+    to prove the main lemma.
+
+    Your job is to complete the proofs of the helper lemmas; the main
+    lemma relies on these. Several of the lemmas about [le] that were
+    in an optional exercise earlier in this chapter may be useful here
+    -- in particular, [lt_ge_cases] and [plus_le]. *)
+
+(** **** Exercise: 2 stars, standard (weak_pumping_char) *)
+Lemma weak_pumping_char : forall (T : Type) (x : T),
+  pumping_constant (Char x) <= length [x] ->
+  exists s1 s2 s3 : list T,
+    [x] = s1 ++ s2 ++ s3 /\
+    s2 <> [ ] /\
+    (forall m : nat, s1 ++ napp m s2 ++ s3 =~ Char x).
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 3 stars, standard (weak_pumping_app) *)
+Lemma weak_pumping_app : forall (T : Type)
+                         (s1 s2 : list T) (re1 re2 : reg_exp T),
+  s1 =~ re1 ->
+  s2 =~ re2 ->
+  (pumping_constant re1 <= length s1 ->
+  exists s2 s3 s4 : list T,
+    s1 = s2 ++ s3 ++ s4 /\
+    s3 <> [ ] /\
+    (forall m : nat, s2 ++ napp m s3 ++ s4 =~ re1)) ->
+  (pumping_constant re2 <= length s2 ->
+    exists s1 s3 s4 : list T,
+      s2 = s1 ++ s3 ++ s4 /\
+      s3 <> [ ] /\
+      (forall m : nat, s1 ++ napp m s3 ++ s4 =~ re2)) ->
+  pumping_constant (App re1 re2) <= length (s1 ++ s2) ->
+  exists s0 s3 s4 : list T,
+    s1 ++ s2 = s0 ++ s3 ++ s4 /\
+    s3 <> [ ] /\
+    (forall m : nat, s0 ++ napp m s3 ++ s4 =~ App re1 re2).
+Proof.
+  simpl. intros T s1 s2 re1 re2 Hmatch1 Hmatch2 IH1 IH2 Hlen.
+  assert (H : pumping_constant re1 <= length s1 \/
+              pumping_constant re2 <= length s2).
+  {
+    (* FILL IN HERE *) admit.
+  }
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 3 stars, standard (weak_pumping_union_l) *)
+Lemma weak_pumping_union_l : forall T (s1 : list T) (re1 re2 : reg_exp T),
+  s1 =~ re1 ->
+  (pumping_constant re1 <= length s1 ->
+    exists s2 s3 s4 : list T,
+      s1 = s2 ++ s3 ++ s4 /\
+      s3 <> [ ] /\
+      (forall m : nat, s2 ++ napp m s3 ++ s4 =~ re1)) ->
+  pumping_constant (Union re1 re2) <= length s1 ->
+  exists s0 s2 s3 : list T,
+    s1 = s0 ++ s2 ++ s3 /\
+    s2 <> [ ] /\
+    (forall m : nat, s0 ++ napp m s2 ++ s3 =~ Union re1 re2).
+Proof.
+  simpl. intros T s1 re1 re2 Hmatch IH Hlen.
+  assert (H : pumping_constant re1 <= length s1).
+  {
+    (* FILL IN HERE *) admit.
+  }
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+Lemma weak_pumping_union_r : forall T (s2 : list T) (re1 re2 : reg_exp T),
+  s2 =~ re2 ->
+  (pumping_constant re2 <= length s2 ->
+    exists s1 s3 s4 : list T,
+      s2 = s1 ++ s3 ++ s4 /\
+      s3 <> [ ] /\
+      (forall m : nat, s1 ++ napp m s3 ++ s4 =~ re2)) ->
+  pumping_constant (Union re1 re2) <= length s2 ->
+  exists s1 s0 s3 : list T,
+    s2 = s1 ++ s0 ++ s3 /\
+    s0 <> [ ] /\
+    (forall m : nat, s1 ++ napp m s0 ++ s3 =~ Union re1 re2).
+Proof.
+  (* Symmetric to the previous... *)
+  (* FILL IN HERE *) Admitted.
+
+(** **** Exercise: 2 stars, standard, optional (weak_pumping_star_zero) *)
+Lemma weak_pumping_star_zero : forall T (re : reg_exp T),
+  pumping_constant (Star re) <= @length T [] ->
+  exists s1 s2 s3 : list T,
+    [ ] = s1 ++ s2 ++ s3 /\
+    s2 <> [ ] /\
+    (forall m : nat, s1 ++ napp m s2 ++ s3 =~ Star re).
+Proof.
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
+(** **** Exercise: 4 stars, standard, optional (weak_pumping_star_app)
+
+    (You may also want the [plus_le_cases] lemma here.) *)
+
+Lemma weak_pumping_star_app : forall T (s1 s2 : list T) (re : reg_exp T),
+  s1 =~ re ->
+  s2 =~ Star re ->
+  (pumping_constant re <= length s1 ->
+    exists s2 s3 s4 : list T,
+      s1 = s2 ++ s3 ++ s4
+      /\ s3 <> [ ] /\
+      (forall m : nat, s2 ++ napp m s3 ++ s4 =~ re)) ->
+  (pumping_constant (Star re) <= length s2 ->
+    exists s1 s3 s4 : list T,
+      s2 = s1 ++ s3 ++ s4 /\
+      s3 <> [ ] /\
+      (forall m : nat, s1 ++ napp m s3 ++ s4 =~ Star re)) ->
+  pumping_constant (Star re) <= length (s1 ++ s2) ->
+  exists s0 s3 s4 : list T,
+    s1 ++ s2 = s0 ++ s3 ++ s4 /\
+    s3 <> [ ] /\
+    (forall m : nat, s0 ++ napp m s3 ++ s4 =~ Star re).
+Proof.
+  simpl. intros T s1 s2 re Hmatch1 Hmatch2 IH1 IH2 Hlen.
+  rewrite app_length in *.
+  assert (Hs1re1 : length s1 = 0
+                \/ (length s1 <> 0 /\ length s1 < pumping_constant re)
+                \/ pumping_constant re <= length s1).
+  {
+    induction s1 as [| h s1' IHs1].
+    - (* FILL IN HERE *) admit.
+    - (* FILL IN HERE *) admit.
+  }
+  (* FILL IN HERE *) Admitted.
+(** [] *)
+
 Lemma weak_pumping : forall T (re : reg_exp T) s,
   s =~ re ->
   pumping_constant re <= length s ->
@@ -1569,26 +2154,31 @@ Lemma weak_pumping : forall T (re : reg_exp T) s,
     s = s1 ++ s2 ++ s3 /\
     s2 <> [] /\
     forall m, s1 ++ napp m s2 ++ s3 =~ re.
-
-(** Complete the proof below. Several of the lemmas about [le] that
-    were in an optional exercise earlier in this chapter may also be
-    useful. *)
 Proof.
   intros T re s Hmatch.
   induction Hmatch
     as [ | x | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
-       | s1 re1 re2 Hmatch IH | re1 s2 re2 Hmatch IH
+       | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
        | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2 ].
   - (* MEmpty *)
     simpl. intros contra. inversion contra.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+  - apply weak_pumping_char.
+  - apply weak_pumping_app; assumption.
+  - apply weak_pumping_union_l; assumption.
+  - apply weak_pumping_union_r; assumption.
+  - apply weak_pumping_star_zero.
+  - apply weak_pumping_star_app; assumption.
+Qed.
+
+(* ================================================================= *)
+(** ** The (Strong) Pumping Lemma *)
 
 (** **** Exercise: 5 stars, advanced, optional (pumping)
 
     Now here is the usual version of the pumping lemma. In addition to
-    requiring that [s2 <> []], it also requires that [length s1 +
-    length s2 <= pumping_constant re]. *)
+    requiring that [s2 <> []], it also strengthens the result to
+    include the claim that [length s1 + length s2 <= pumping_constant
+    re]. *)
 
 Lemma pumping : forall T (re : reg_exp T) s,
   s =~ re ->
@@ -1604,7 +2194,7 @@ Proof.
   intros T re s Hmatch.
   induction Hmatch
     as [ | x | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
-       | s1 re1 re2 Hmatch IH | re1 s2 re2 Hmatch IH
+       | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
        | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2 ].
   - (* MEmpty *)
     simpl. intros contra. inversion contra.
@@ -1616,18 +2206,16 @@ End Pumping.
 (* ################################################################# *)
 (** * Case Study: Improving Reflection *)
 
-(** We've seen in the [Logic] chapter that we often need to
-    relate boolean computations to statements in [Prop].  But
-    performing this conversion as we did there can result in
-    tedious proof scripts.  Consider the proof of the following
-    theorem: *)
+(** We've seen in the [Logic] chapter that we sometimes
+    need to relate boolean computations to statements in [Prop].  But
+    performing this conversion as we did there can result in tedious
+    proof scripts.  Consider the proof of the following theorem: *)
 
 Theorem filter_not_empty_In : forall n l,
-  filter (fun x => n =? x) l <> [] ->
-  In n l.
+  filter (fun x => n =? x) l <> [] -> In n l.
 Proof.
   intros n l. induction l as [|m l' IHl'].
-  - (* l = [] *)
+  - (* l = nil *)
     simpl. intros H. apply H. reflexivity.
   - (* l = m :: l' *)
     simpl. destruct (n =? m) eqn:H.
@@ -1638,11 +2226,11 @@ Proof.
       intros H'. right. apply IHl'. apply H'.
 Qed.
 
-(** In the first branch after [destruct], we explicitly apply
-    the [eqb_eq] lemma to the equation generated by
-    destructing [n =? m], to convert the assumption [n =? m
-    = true] into the assumption [n = m]; then we had to [rewrite]
-    using this assumption to complete the case. *)
+(** In the first branch after [destruct], we explicitly apply the [eqb_eq]
+    lemma to the equation generated by destructing [n =? m], to convert the
+    assumption [n =? m
+    = true] into the assumption [n = m]; then we had to
+    [rewrite] using this assumption to complete the case. *)
 
 (** We can streamline this sort of reasoning by defining an inductive
     proposition that yields a better case-analysis principle for [n =?
@@ -1653,8 +2241,8 @@ Qed.
 
     Following the terminology introduced in [Logic], we call this
     the "reflection principle for equality on numbers," and we say
-    that the boolean [n =? m] is _reflected in_ the proposition [n =
-    m]. *)
+    that the boolean [n =? m] is _reflected in_ the proposition
+    [n = m]. *)
 
 Inductive reflect (P : Prop) : bool -> Prop :=
   | ReflectT (H :   P) : reflect P true
@@ -1694,12 +2282,12 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(** We can think of [reflect] as a kind of variant of the usual "if
-    and only if" connective; the advantage of [reflect] is that, by
-    destructing a hypothesis or lemma of the form [reflect P b], we
-    can perform case analysis on [b] while _at the same time_
-    generating appropriate hypothesis in the two branches ([P] in the
-    first subgoal and [~ P] in the second). *)
+(** We can think of [reflect] as a variant of the usual "if and only
+    if" connective; the advantage of [reflect] is that, by destructing
+    a hypothesis or lemma of the form [reflect P b], we can perform
+    case analysis on [b] while _at the same time_ generating
+    appropriate hypothesis in the two branches ([P] in the first
+    subgoal and [~ P] in the second). *)
 
 (** Let's use [reflect] to produce a smoother proof of
     [filter_not_empty_In].
@@ -1717,7 +2305,7 @@ Qed.
     [destruct]. *)
 
 (** (To see this clearly, execute the two proofs of
-    [filter_not_empty_In] with Coq and observe the differences in
+    [filter_not_empty_In] with Rocq and observe the differences in
     proof state at the beginning of the first case of the
     [destruct].) *)
 
@@ -1729,9 +2317,9 @@ Proof.
   - (* l = [] *)
     simpl. intros H. apply H. reflexivity.
   - (* l = m :: l' *)
-    simpl. destruct (eqbP n m) as [H | H].
+    simpl. destruct (eqbP n m) as [EQnm | NEQnm].
     + (* n = m *)
-      intros _. rewrite H. left. reflexivity.
+      intros _. rewrite EQnm. left. reflexivity.
     + (* n <> m *)
       intros H'. right. apply IHl'. apply H'.
 Qed.
@@ -1759,11 +2347,11 @@ Proof.
     We'll see many more examples in later chapters and in _Programming
     Language Foundations_.
 
-    This use of [reflect] was popularized by _SSReflect_, a Coq
+    This way of using [reflect] was popularized by _SSReflect_, a Rocq
     library that has been used to formalize important results in
     mathematics, including the 4-color theorem and the Feit-Thompson
     theorem.  The name SSReflect stands for _small-scale reflection_,
-    i.e., the pervasive use of reflection to simplify small proof
+    i.e., the pervasive use of reflection to streamline small proof
     steps by turning them into boolean computations. *)
 
 (* ################################################################# *)
@@ -1797,27 +2385,27 @@ Inductive nostutter {X:Type} : list X -> Prop :=
 
 Example test_nostutter_1: nostutter [3;1;4;1;5;6].
 (* FILL IN HERE *) Admitted.
-(* 
+(*
   Proof. repeat constructor; apply eqb_neq; auto.
   Qed.
 *)
 
 Example test_nostutter_2:  nostutter (@nil nat).
 (* FILL IN HERE *) Admitted.
-(* 
+(*
   Proof. repeat constructor; apply eqb_neq; auto.
   Qed.
 *)
 
 Example test_nostutter_3:  nostutter [5].
 (* FILL IN HERE *) Admitted.
-(* 
+(*
   Proof. repeat constructor; auto. Qed.
 *)
 
 Example test_nostutter_4:      not (nostutter [3;1;1;4]).
 (* FILL IN HERE *) Admitted.
-(* 
+(*
   Proof. intro.
   repeat match goal with
     h: nostutter _ |- _ => inversion h; clear h; subst
@@ -1892,12 +2480,7 @@ Proof.
 
     - Define an inductive proposition [pal] on [list X] that
       captures what it means to be a palindrome. (Hint: You'll need
-      three cases.  Your definition should be based on the structure
-      of the list; just having a single constructor like
-
-        c : forall l, l = rev l -> pal l
-
-      may seem obvious, but will not work very well.)
+      three cases.
 
     - Prove ([pal_app_rev]) that
 
@@ -1906,6 +2489,11 @@ Proof.
     - Prove ([pal_rev] that)
 
        forall l, pal l -> l = rev l.
+
+    For extra credit, try proving the same theorems with an alternate
+    definition with a _single_ constructor of this type:
+
+        forall l, l = rev l -> pal l
 *)
 
 Inductive pal {X:Type} : list X -> Prop :=
@@ -1943,11 +2531,13 @@ Proof.
     chapter, which asserts that a value [x] appears at least once in a
     list [l]: *)
 
-(* Fixpoint In (A : Type) (x : A) (l : list A) : Prop :=
-   match l with
-   | [] => False
-   | x' :: l' => x' = x \/ In A x l'
-   end *)
+Module RecallIn.
+   Fixpoint In (A : Type) (x : A) (l : list A) : Prop :=
+     match l with
+     | [] => False
+     | x' :: l' => x' = x \/ In A x l'
+     end.
+End RecallIn.
 
 (** Your first task is to use [In] to define a proposition [disjoint X
     l1 l2], which should be provable exactly when [l1] and [l2] are
@@ -1974,7 +2564,7 @@ Proof.
 Definition manual_grade_for_NoDup_disjoint_etc : option (nat*string) := None.
 (** [] *)
 
-(** **** Exercise: 4 stars, advanced, optional (pigeonhole_principle)
+(** **** Exercise: 5 stars, advanced, optional (pigeonhole_principle)
 
     The _pigeonhole principle_ states a basic fact about counting: if
     we distribute more than [n] items into [n] pigeonholes, some
@@ -2035,7 +2625,7 @@ Proof.
     into cases of a recursive function that reflects the relation by recursing
     on a given regex. However, it does not seem straightforward to define
     such a function in which the given regex is a recursion variable
-    recognized by Coq. As a result, Coq will not accept that the function
+    recognized by Rocq. As a result, Rocq will not accept that the function
     always terminates.
 
     Heavily-optimized regex matchers match a regex by translating a given
@@ -2048,11 +2638,11 @@ Proof.
 
 (** We will implement a regex matcher that matches strings represented
     as lists of ASCII characters: *)
-Require Import Coq.Strings.Ascii.
+From Stdlib Require Import Strings.Ascii.
 
 Definition string := list ascii.
 
-(** The Coq standard library contains a distinct inductive definition
+(** The Rocq standard library contains a distinct inductive definition
     of strings of ASCII characters. However, we will use the above
     definition of strings as lists as ASCII characters in order to apply
     the existing definition of the match relation.
@@ -2167,7 +2757,8 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(** [s] matches [Union re0 re1] iff [s] matches [re0] or [s] matches [re1]. *)
+(** [s] is matched by [Union re0 re1] iff [s] matched by
+    [re0] or [s] matched by [re1]. *)
 Lemma union_disj : forall (s : string) re0 re1,
   s =~ Union re0 re1 <-> s =~ re0 \/ s =~ re1.
 Proof.
@@ -2182,8 +2773,8 @@ Qed.
 
 (** **** Exercise: 3 stars, standard, optional (star_ne)
 
-    [a::s] matches [Star re] iff [s = s0 ++ s1], where [a::s0] matches
-    [re] and [s1] matches [Star re]. Like [app_ne], this observation is
+    [a::s] is matched by [Star re] iff [s = s0 ++ s1], where [a::s0] is matched by
+    [re] and [s1] is matched by [Star re]. Like [app_ne], this observation is
     critical, so understand it, prove it, and keep it in mind.
 
     Hint: you'll need to perform induction. There are quite a few
@@ -2337,8 +2928,8 @@ Proof.
     properties of the matcher is [derive_corr]. *)
 
 (** A function [m] _matches regexes_ if, given string [s] and regex [re],
-    it evaluates to a value that reflects whether [s] is matched by
-    [re]. I.e., [m] holds the following property: *)
+    it evaluates to a value that reflects whether [re] matches
+    [s]. I.e., [m] holds the following property: *)
 Definition matches_regex m : Prop :=
   forall (s : string) re, reflect (s =~ re) (m s re).
 
@@ -2368,4 +2959,4 @@ Proof.
   (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(* 2022-08-08 17:13 *)
+(* 2026-01-07 13:17 *)

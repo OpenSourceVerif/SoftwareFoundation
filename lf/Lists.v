@@ -8,7 +8,7 @@ Module NatList.
 
 (** In an [Inductive] type definition, each constructor can take
     any number of arguments -- none (as with [true] and [O]), one (as
-    with [S]), or more than one (as with [nybble], and here): *)
+    with [S]), or more than one (as with [nybble] and the following): *)
 
 Inductive natprod : Type :=
   | pair (n1 n2 : nat).
@@ -16,6 +16,8 @@ Inductive natprod : Type :=
 (** This declaration can be read: "The one and only way to
     construct a pair of numbers is by applying the constructor [pair]
     to two arguments of type [nat]." *)
+
+Check (pair 3 5) : natprod.
 
 (** Functions for extracting the first and second components of a pair
     can then be defined by pattern matching. *)
@@ -30,15 +32,20 @@ Definition snd (p : natprod) : nat :=
   | pair x y => y
   end.
 
-(** Since pairs will be used heavily in what follows, it is nice
-    to be able to write them with the standard mathematical notation
-    [(x,y)] instead of [pair x y].  We can tell Coq to allow this with
+Compute (fst (pair 3 5)).
+(* ===> 3 *)
+
+(** Since pairs will be used heavily in what follows, it will be
+    convenient to write them with the standard mathematical notation
+    [(x,y)] instead of [pair x y].  We can tell Rocq to allow this with
     a [Notation] declaration. *)
 
 Notation "( x , y )" := (pair x y).
 
 (** The new notation can be used both in expressions and in pattern
     matches. *)
+
+Compute (fst (3,5)).
 
 Definition fst' (p : natprod) : nat :=
   match p with
@@ -69,7 +76,7 @@ Definition swap_pair (p : natprod) : natprod :=
          | S n', S m' => minus n' m'
          end.
 
-    The distinction is minor, but it is worth knowing that they
+    The distinction is minor, but it is worth understanding that they
     are not the same. For instance, the following definitions are
     ill-formed:
 
@@ -88,19 +95,17 @@ Definition swap_pair (p : natprod) : natprod :=
           end.
 *)
 
-(** Now let's try to prove a few simple facts about pairs.
-
-    If we state properties of pairs in a slightly peculiar way, we can
-    sometimes complete their proofs with just reflexivity (and its
-    built-in simplification): *)
+(** If we state properties of pairs in a slightly peculiar way, we can
+    sometimes complete their proofs with just reflexivity and its
+    built-in simplification: *)
 
 Theorem surjective_pairing' : forall (n m : nat),
   (n,m) = (fst (n,m), snd (n,m)).
 Proof.
   reflexivity. Qed.
 
-(** But just [reflexivity] is not enough if we state the lemma in the
-    most natural way: *)
+(** But just [reflexivity] is not enough if we state the lemma in a more
+    natural way: *)
 
 Theorem surjective_pairing_stuck : forall (p : natprod),
   p = (fst p, snd p).
@@ -117,29 +122,23 @@ Theorem surjective_pairing : forall (p : natprod),
 Proof.
   intros p. destruct p as [n m]. simpl. reflexivity. Qed.
 
-(** Notice that, unlike its behavior with [nat]s, where it
-    generates two subgoals, [destruct] generates just one subgoal
-    here.  That's because [natprod]s can only be constructed in one
-    way. *)
+(** Notice that, by contrast with the behavior of [destruct] on
+    [nat]s, where it generates two subgoals, [destruct] generates just
+    one subgoal here.  That's because [natprod]s can only be
+    constructed in one way. *)
 
 (** **** Exercise: 1 star, standard (snd_fst_is_swap) *)
 Theorem snd_fst_is_swap : forall (p : natprod),
   (snd p, fst p) = swap_pair p.
 Proof.
-  destruct p.
-  simpl.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 1 star, standard, optional (fst_swap_is_snd) *)
 Theorem fst_swap_is_snd : forall (p : natprod),
   fst (swap_pair p) = snd p.
 Proof.
-  destruct p.
-  simpl.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (* ################################################################# *)
@@ -157,10 +156,10 @@ Inductive natlist : Type :=
 
 Definition mylist := cons 1 (cons 2 (cons 3 nil)).
 
-(** As with pairs, it is more convenient to write lists in
-    familiar programming notation.  The following declarations
-    allow us to use [::] as an infix [cons] operator and square
-    brackets as an "outfix" notation for constructing lists. *)
+(** As with pairs, it is convenient to write lists in familiar
+    notation.  The following declarations allow us to use [::] as an
+    infix [cons] operator and square brackets as an "outfix" notation
+    for constructing lists. *)
 
 Notation "x :: l" := (cons x l)
                      (at level 60, right associativity).
@@ -169,7 +168,7 @@ Notation "[ x ; .. ; y ]" := (cons x .. (cons y nil) ..).
 
 (** It is not necessary to understand the details of these
     declarations, but here is roughly what's going on in case you are
-    interested.  The "[right associativity]" annotation tells Coq how to
+    interested.  The "[right associativity]" annotation tells Rocq how to
     parenthesize expressions involving multiple uses of [::] so that,
     for example, the next three declarations mean exactly the same
     thing: *)
@@ -178,37 +177,41 @@ Definition mylist1 := 1 :: (2 :: (3 :: nil)).
 Definition mylist2 := 1 :: 2 :: 3 :: nil.
 Definition mylist3 := [1;2;3].
 
-(** The "[at level 60]" part tells Coq how to parenthesize
+(** The "[at level 60]" part tells Rocq how to parenthesize
     expressions that involve both [::] and some other infix operator.
     For example, since we defined [+] as infix notation for the [plus]
     function at level 50,
 
-  Notation "x + y" := (plus x y)
-                      (at level 50, left associativity).
+  Notation "x + y" := (plus x y) (at level 50, left associativity).
 
     the [+] operator will bind tighter than [::], so [1 + 2 :: [3]]
-    will be parsed, as we'd expect, as [(1 + 2) :: [3]] rather than
-    [1 + (2 :: [3])].
+    will be parsed, as we'd expect, as [(1 + 2) :: [3]] rather than [1
+    + (2 :: [3])].
 
     (Expressions like "[1 + 2 :: [3]]" can be a little confusing when
-    you read them in a [.v] file.  The inner brackets, around 3, indicate
-    a list, but the outer brackets, which are invisible in the HTML
-    rendering, are there to instruct the "coqdoc" tool that the bracketed
-    part should be displayed as Coq code rather than running text.)
+    you read them in a [.v] file.  The inner brackets, around 3,
+    indicate a list, but the outer brackets, which are invisible in
+    the HTML rendering, are there to instruct the "rocq doc" tool that
+    the bracketed part should be displayed as Rocq code rather than
+    running text.)
 
     The second and third [Notation] declarations above introduce the
     standard square-bracket notation for lists; the right-hand side of
-    the third one illustrates Coq's syntax for declaring n-ary
+    the third one illustrates Rocq's syntax for declaring n-ary
     notations and translating them to nested sequences of binary
-    constructors. *)
+    constructors.
+
+    Again, don't worry if some of these parsing details are puzzling:
+    all the notations you'll need in this course will be defined for
+    you. *)
 
 (* ----------------------------------------------------------------- *)
 (** *** Repeat *)
 
 (** Next let's look at several functions for constructing and
-    manipulating lists.  First, the [repeat] function takes a number
-    [n] and a [count] and returns a list of length [count] in which
-    every element is [n]. *)
+    manipulating lists.  First is the [repeat] function, which takes a
+    number [n] and a [count] and returns a list of length [count] in
+    which every element is [n]. *)
 
 Fixpoint repeat (n count : nat) : natlist :=
   match count with
@@ -230,7 +233,7 @@ Fixpoint length (l:natlist) : nat :=
 (* ----------------------------------------------------------------- *)
 (** *** Append *)
 
-(** The [app] function concatenates (appends) two lists. *)
+(** The [app] function appends (concatenates) two lists. *)
 
 Fixpoint app (l1 l2 : natlist) : natlist :=
   match l1 with
@@ -254,7 +257,7 @@ Proof. reflexivity. Qed.
 (* ----------------------------------------------------------------- *)
 (** *** Head and Tail *)
 
-(** Here are two smaller examples of programming with lists.
+(** Here are two more handy functions for working with lists.
     The [hd] function returns the first element (the "head") of the
     list, while [tl] returns everything but the first element (the
     "tail").  Since the empty list has no first element, we pass
@@ -288,54 +291,40 @@ Proof. reflexivity. Qed.
     [countoddmembers] below. Have a look at the tests to understand
     what these functions should do. *)
 
-Fixpoint nonzeros (l:natlist) : natlist :=
-  match l with
-  | nil => nil
-  | hd :: tl =>
-    if Nat.eqb hd 0 then
-      nonzeros tl
-    else
-      hd :: (nonzeros tl)
-  end.
+Fixpoint nonzeros (l:natlist) : natlist
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_nonzeros:
   nonzeros [0;1;0;2;3;0;0] = [1;2;3].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
-Fixpoint oddmembers (l:natlist) : natlist :=
-  match l with
-  | nil => nil
-  | hd :: tl =>
-    if odd hd then
-      hd :: (oddmembers tl)
-    else
-      oddmembers tl
-  end.
+Fixpoint oddmembers (l:natlist) : natlist
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_oddmembers:
   oddmembers [0;1;0;2;3;0;0] = [1;3].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
-(** For [countoddmembers], we're giving you a header that uses keyword
-    [Definition] instead of [Fixpoint].  The point of stating the
-    question this way is to encourage you to implement the function by
-    using already-defined functions, rather than writing your own
-    recursive definition. *)
+(** For the next problem, [countoddmembers], we're giving you a header
+    that uses the keyword [Definition] instead of [Fixpoint].  The
+    point of stating the question this way is to encourage you to
+    implement the function by using already-defined functions, rather
+    than writing your own recursive definition. *)
 
-Definition countoddmembers (l:natlist) : nat :=
-  length (oddmembers l).
+Definition countoddmembers (l:natlist) : nat
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_countoddmembers1:
   countoddmembers [1;0;3;1;4;5] = 4.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_countoddmembers2:
   countoddmembers [0;2;4] = 0.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_countoddmembers3:
   countoddmembers nil = 0.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 3 stars, advanced (alternate)
@@ -345,47 +334,39 @@ Proof. reflexivity. Qed.
     from the first list and elements from the second.  See the tests
     below for more specific examples.
 
-    Hint: there is an elegant way of writing [alternate] that fails to
-    satisfy Coq's requirement that all [Fixpoint] definitions be
-    _structurally recursing_, as mentioned in [Basics]. If you
-    encounter that difficulty, consider pattern matching against both
+    Hint: there are natural ways of writing [alternate] that fail to
+    satisfy Rocq's requirement that all [Fixpoint] definitions be
+    _structurally recursive_, as mentioned in [Basics]. If you
+    encounter this difficulty, consider pattern matching against both
     lists at the same time with the "multiple pattern" syntax we've
     seen before. *)
 
-Fixpoint alternate (l1 l2 : natlist) : natlist :=
-  match l1 with
-  | nil => l2
-  | hd1 :: tl1 =>
-    match l2 with
-    | nil => l1
-    | hd2 :: tl2 =>
-      hd1 :: (hd2 :: (alternate tl1 tl2))
-    end
-  end.
+Fixpoint alternate (l1 l2 : natlist) : natlist
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_alternate1:
   alternate [1;2;3] [4;5;6] = [1;4;2;5;3;6].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_alternate2:
   alternate [1] [4;5;6] = [1;4;5;6].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_alternate3:
   alternate [1;2;3] [4] = [1;4;2;3].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_alternate4:
   alternate [] [20;30] = [20;30].
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (* ----------------------------------------------------------------- *)
 (** *** Bags via Lists *)
 
 (** A [bag] (or [multiset]) is like a set, except that each element
-    can appear multiple times rather than just once.  One possible
-    representation for a bag of numbers is as a list. *)
+    can appear multiple times rather than just once.  One way of
+    representating a bag of numbers is as a list. *)
 
 Definition bag := natlist.
 
@@ -394,60 +375,48 @@ Definition bag := natlist.
     Complete the following definitions for the functions [count],
     [sum], [add], and [member] for bags. *)
 
-Fixpoint count (v : nat) (s : bag) : nat :=
-  match s with
-  | nil => 0
-  | hd :: tl =>
-    if eqb v hd then
-      S (count v tl)
-    else
-      count v tl
-  end.
+Fixpoint count (v : nat) (s : bag) : nat
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
-(** All these proofs can be done just by [reflexivity]. *)
+(** All these proofs can be completed with [reflexivity]. *)
 
 Example test_count1:              count 1 [1;2;3;1;4;1] = 3.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_count2:              count 6 [1;2;3;1;4;1] = 0.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 (** Multiset [sum] is similar to set [union]: [sum a b] contains all
-    the elements of [a] and of [b].  (Mathematicians usually define
-    [union] on multisets a little bit differently -- using max instead
-    of sum -- which is why we don't call this operation [union].)
+    the elements of [a] and those of [b].  (Mathematicians usually
+    define [union] on multisets a little bit differently -- using max
+    instead of sum -- which is why we don't call this operation
+    [union].)
 
     We've deliberately given you a header that does not give explicit
-    names to the arguments.  Implement [sum] with an already-defined
-    function without changing the header. *)
+    names to the arguments.  Implement [sum] in terms of an
+    already-defined function, without changing the header. *)
 
-Definition sum : bag -> bag -> bag := alternate.
+Definition sum : bag -> bag -> bag
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_sum1:              count 1 (sum [1;2;3] [1;4;1]) = 3.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
-Definition add (v : nat) (s : bag) : bag :=
-  app [v] s.
+Definition add (v : nat) (s : bag) : bag
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_add1:                count 1 (add 1 [1;4;1]) = 3.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_add2:                count 5 (add 1 [1;4;1]) = 0.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
-Fixpoint member (v : nat) (s : bag) : bool :=
-  match s with
-  | nil => false
-  | hd :: tl =>
-    if eqb v hd then
-      true
-    else
-      member v tl
-  end.
+Fixpoint member (v : nat) (s : bag) : bool
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_member1:             member 1 [1;4;1] = true.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 Example test_member2:             member 2 [1;4;1] = false.
-Proof. reflexivity. Qed.
+(* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 3 stars, standard, optional (bag_more_functions)
@@ -460,71 +429,50 @@ Proof. reflexivity. Qed.
     to fill in the definition of [remove_one] for a later
     exercise.) *)
 
-Fixpoint remove_one (v : nat) (s : bag) : bag :=
-  match s with
-  | nil => nil
-  | hd :: tl =>
-    if eqb v hd then
-      tl
-    else
-      hd :: remove_one v tl
-  end.
+Fixpoint remove_one (v : nat) (s : bag) : bag
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_remove_one1:
   count 5 (remove_one 5 [2;1;5;4;1]) = 0.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_remove_one2:
   count 5 (remove_one 5 [2;1;4;1]) = 0.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_remove_one3:
   count 4 (remove_one 5 [2;1;4;5;1;4]) = 2.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
 Example test_remove_one4:
   count 5 (remove_one 5 [2;1;5;4;5;1;4]) = 1.
-Proof. reflexivity. Qed.
+  (* FILL IN HERE *) Admitted.
 
-Fixpoint remove_all (v:nat) (s:bag) : bag :=
-  match s with
-  | nil => nil
-  | hd :: tl =>
-    if eqb hd v then
-      remove_all v tl
-    else
-      hd :: remove_all v tl
-  end.
+Fixpoint remove_all (v:nat) (s:bag) : bag
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_remove_all1:  count 5 (remove_all 5 [2;1;5;4;1]) = 0.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_remove_all2:  count 5 (remove_all 5 [2;1;4;1]) = 0.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_remove_all3:  count 4 (remove_all 5 [2;1;4;5;1;4]) = 2.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_remove_all4:  count 5 (remove_all 5 [2;1;5;4;5;1;4;5;1;4]) = 0.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
-Fixpoint included (s1 : bag) (s2 : bag) : bool :=
-  match s1 with
-  | nil => true
-  | hd :: tl =>
-    if member hd s2 then
-      included tl (remove_one hd s2)
-    else
-      false
-  end.
+Fixpoint included (s1 : bag) (s2 : bag) : bool
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_included1:              included [1;2] [2;1;4;1] = true.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 Example test_included2:              included [1;2;2] [2;1;4;1] = false.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 (** [] *)
 
-(** **** Exercise: 2 stars, standard, especially useful (add_inc_count)
+(** **** Exercise: 2 stars, standard, optional (add_inc_count)
 
     Adding a value to a bag should increase the value's count by one.
-    State this as a theorem and prove it. *)
+    State this as a theorem and prove it in Rocq. *)
 (*
 Theorem add_inc_count : ...
 Proof.
@@ -541,20 +489,18 @@ Definition manual_grade_for_add_inc_count : option (nat*string) := None.
 
 (** As with numbers, simple facts about list-processing
     functions can sometimes be proved entirely by simplification.  For
-    example, just the simplification performed by [reflexivity] is
-    enough for this theorem... *)
+    example, just [reflexivity] is enough for this theorem... *)
 
 Theorem nil_app : forall l : natlist,
   [] ++ l = l.
 Proof. reflexivity. Qed.
 
-(** ...because the [[]] is substituted into the
-    "scrutinee" (the expression whose value is being "scrutinized" by
-    the match) in the definition of [app], allowing the match itself
-    to be simplified. *)
+(** ...because the [[]] is substituted into the "scrutinee" (the
+    expression whose value is being "scrutinized" by the match) in the
+    definition of [app], allowing the match itself to be simplified. *)
 
 (** Also, as with numbers, it is sometimes helpful to perform case
-    analysis on the possible shapes (empty or non-empty) of an unknown
+    analysis on the possible shapes -- empty or non-empty -- of an unknown
     list. *)
 
 Theorem tl_length_pred : forall l:natlist,
@@ -576,8 +522,8 @@ Proof.
     induction for their proofs.  We'll see how to do this next. *)
 
 (** (Micro-Sermon: As we get deeper into this material, simply
-    _reading_ proof scripts will not get you very far!  It is
-    important to step through the details of each one using Coq and
+    _reading_ proof scripts will not help you very much.  Rather, it
+    is important to step through the details of each one using Rocq and
     think about what each step achieves.  Otherwise it is more or less
     guaranteed that the exercises will make no sense when you get to
     them.  'Nuff said.) *)
@@ -590,17 +536,17 @@ Proof.
     the idea is equally simple.  Each [Inductive] declaration defines
     a set of data values that can be built up using the declared
     constructors.  For example, a boolean can be either [true] or
-    [false]; a number can be either [O] or [S] applied to another
-    number; and a list can be either [nil] or [cons] applied to a
-    number and a list.   Moreover, applications of the declared
-    constructors to one another are the _only_ possible shapes
-    that elements of an inductively defined set can have.
+    [false]; a number can be either [O] or else [S] applied to another
+    number; and a list can be either [nil] or else [cons] applied to a
+    number and a list.  Moreover, applications of the declared
+    constructors to one another are the _only_ possible shapes that
+    elements of an inductively defined set can have.
 
     This last fact directly gives rise to a way of reasoning about
     inductively defined sets: a number is either [O] or else it is [S]
     applied to some _smaller_ number; a list is either [nil] or else
     it is [cons] applied to some number and some _smaller_ list;
-    etc. So, if we have in mind some proposition [P] that mentions a
+    etc.  Thus, if we have in mind some proposition [P] that mentions a
     list [l] and we want to argue that [P] holds for _all_ lists, we
     can reason as follows:
 
@@ -612,7 +558,9 @@ Proof.
 
     Since larger lists can always be broken down into smaller ones,
     eventually reaching [nil], these two arguments together establish
-    the truth of [P] for all lists [l].  Here's a concrete example: *)
+    the truth of [P] for all lists [l].
+
+    Here's a concrete example: *)
 
 Theorem app_assoc : forall l1 l2 l3 : natlist,
   (l1 ++ l2) ++ l3 = l1 ++ (l2 ++ l3).
@@ -623,20 +571,20 @@ Proof.
   - (* l1 = cons n l1' *)
     simpl. rewrite -> IHl1'. reflexivity.  Qed.
 
-(** Notice that, as when doing induction on natural numbers, the
-    [as...] clause provided to the [induction] tactic gives a name to
-    the induction hypothesis corresponding to the smaller list [l1']
-    in the [cons] case.
+(** Notice that, as we saw with induction on natural numbers,
+    the [as...] clause provided to the [induction] tactic gives a name
+    to the induction hypothesis corresponding to the smaller list
+    [l1'] in the [cons] case.
 
-    Once again, this Coq proof is not especially illuminating as a
+    Once again, this Rocq proof is not especially illuminating as a
     static document -- it is easy to see what's going on if you are
-    reading the proof in an interactive Coq session and you can see
+    reading the proof in an interactive Rocq session and you can see
     the current goal and context at each point, but this state is not
-    visible in the written-down parts of the Coq proof.  So a
-    natural-language proof -- one written for human readers -- will
-    need to include more explicit signposts; in particular, it will
-    help the reader stay oriented if we remind them exactly what the
-    induction hypothesis is in the second case. *)
+    visible in the written-down parts of the Rocq proof.  So a
+    natural-language proof -- one written for human readers -- would
+    include more explicit signposts; in particular, it helps the
+    reader stay oriented to remind them exactly what the induction
+    hypothesis is in the second case. *)
 
 (** For comparison, here is an informal proof of the same theorem. *)
 
@@ -666,11 +614,50 @@ Proof.
      which is immediate from the induction hypothesis.  [] *)
 
 (* ----------------------------------------------------------------- *)
+(** *** Generalizing Statements *)
+
+(** In some situations, it is necessary to generalize a
+    statement in order to prove it by induction.  Intuitively, the
+    reason is that a more general statement also yields a more general
+    (stronger) inductive hypothesis.  If you find yourself stuck in a
+    proof, it may help to step back and see whether you can prove a
+    stronger statement. *)
+
+Theorem repeat_double_firsttry : forall c n: nat,
+  repeat n c ++ repeat n c = repeat n (c + c).
+Proof.
+  intros c. induction c as [| c' IHc'].
+  - (* c = 0 *)
+    intros n. simpl. reflexivity.
+  - (* c = S c' *)
+    intros n. simpl.
+    (*  Now we seem to be stuck.  The IH cannot be used to
+        rewrite [repeat n (c' + S c')]: it only works
+        for [repeat n (c' + c')]. If the IH were more liberal here
+        (e.g., if it worked for an arbitrary second summand),
+        the proof would go through. *)
+Abort.
+
+(** To get a more general inductive hypothesis, we can generalize
+    the statement as follows: *)
+
+Theorem repeat_plus: forall c1 c2 n: nat,
+    repeat n c1 ++ repeat n c2 = repeat n (c1 + c2).
+Proof.
+  intros c1 c2 n.
+  induction c1 as [| c1' IHc1'].
+  - simpl. reflexivity.
+  - simpl.
+    rewrite <- IHc1'.
+    reflexivity.
+  Qed.
+
+(* ----------------------------------------------------------------- *)
 (** *** Reversing a List *)
 
 (** For a slightly more involved example of inductive proof over
-    lists, suppose we use [app] to define a list-reversing
-    function [rev]: *)
+    lists, suppose we use [app] to define a list-reversing function
+    [rev]: *)
 
 Fixpoint rev (l:natlist) : natlist :=
   match l with
@@ -683,10 +670,9 @@ Proof. reflexivity.  Qed.
 Example test_rev2:            rev nil = nil.
 Proof. reflexivity.  Qed.
 
-(** For something a bit more challenging than the proofs
-    we've seen so far, let's prove that reversing a list does not
-    change its length.  Our first attempt gets stuck in the successor
-    case... *)
+(** For something a bit more challenging, let's prove that
+    reversing a list does not change its length.  Our first attempt
+    gets stuck in the successor case... *)
 
 Theorem rev_length_firsttry : forall l : natlist,
   length (rev l) = length l.
@@ -707,26 +693,34 @@ Proof.
     (* ... but now we can't go any further. *)
 Abort.
 
-(** So let's take the equation relating [++] and [length] that
-    would have enabled us to make progress at the point where we got
-    stuck and state it as a separate lemma. *)
-
-Theorem app_length : forall l1 l2 : natlist,
-  length (l1 ++ l2) = (length l1) + (length l2).
+(** A first attempt to make progress would be to prove exactly
+    the statement that we are missing at this point.  But this attempt
+    will fail because the inductive hypothesis is not general enough. *)
+Theorem app_rev_length_S_firsttry: forall l n,
+  length (rev l ++ [n]) = S (length (rev l)).
 Proof.
-  (* WORKED IN CLASS *)
-  intros l1 l2. induction l1 as [| n l1' IHl1'].
-  - (* l1 = nil *)
-    reflexivity.
-  - (* l1 = cons *)
-    simpl. rewrite -> IHl1'. reflexivity.  Qed.
+  intros l. induction l as [| m l' IHl'].
+  - (* l = [] *)
+    intros n. simpl. reflexivity.
+  - (* l = m:: l' *)
+    intros n. simpl.
+    (* IHl' not applicable. *)
+Abort.
 
-(** Note that, to make the lemma as general as possible, we
-    quantify over _all_ [natlist]s, not just those that result from an
-    application of [rev].  This should seem natural, because the truth
-    of the goal clearly doesn't depend on the list having been
-    reversed.  Moreover, it is easier to prove the more general
-    property. *)
+(** It turns out that the above lemma is more specific than it
+    needs to be. We can strengthen the lemma to work not only on reversed
+    lists but on general lists. *)
+Theorem app_length_S: forall l n,
+  length (l ++ [n]) = S (length l).
+Proof.
+  intros l n. induction l as [| m l' IHl'].
+  - (* l = [] *)
+    simpl. reflexivity.
+  - (* l = m:: l' *)
+    simpl.
+    rewrite IHl'.
+    reflexivity.
+Qed.
 
 (** Now we can complete the original proof. *)
 
@@ -737,10 +731,24 @@ Proof.
   - (* l = nil *)
     reflexivity.
   - (* l = cons *)
-    simpl. rewrite -> app_length.
-    simpl. rewrite -> IHl'. rewrite add_comm.
+    simpl.
+    rewrite -> app_length_S.
+    rewrite -> IHl'.
     reflexivity.
 Qed.
+
+(** Note that the [app_length_S] lemma we proved above is pretty
+    narrow, requiring that the second list contains only a single element.
+    We can prove a more general version for any two lists. *)
+Theorem app_length : forall l1 l2 : natlist,
+  length (l1 ++ l2) = (length l1) + (length l2).
+Proof.
+  (* WORKED IN CLASS *)
+  intros l1 l2. induction l1 as [| n l1' IHl1'].
+  - (* l1 = nil *)
+    reflexivity.
+  - (* l1 = cons *)
+    simpl. rewrite -> IHl1'. reflexivity.  Qed.
 
 (** For comparison, here are informal proofs of these two theorems:
 
@@ -753,8 +761,8 @@ Qed.
 
         length ([] ++ l2) = length [] + length l2,
 
-      which follows directly from the definitions of
-      [length], [++], and [plus].
+      which follows directly from the definitions of [length],
+      [++], and [plus].
 
     - Next, suppose [l1 = n::l1'], with
 
@@ -806,17 +814,17 @@ Qed.
 
 (** _Theorem_: For all lists [l], [length (rev l) = length l].
 
-    _Proof_: First, observe that [length (l ++ [n]) = S (length l)]
-     for any [l], by a straightforward induction on [l].  The main
-     property again follows by induction on [l], using the observation
-     together with the induction hypothesis in the case where [l =
-     n'::l']. [] *)
+    _Proof_: First observe, by a straightforward induction on [l],
+     that [length (l ++ [n]) = S (length l)] for any [l].  The main
+     property then follows by another induction on [l], using the
+     observation together with the induction hypothesis in the case
+     where [l = n'::l']. [] *)
 
 (** Which style is preferable in a given situation depends on
     the sophistication of the expected audience and how similar the
     proof at hand is to ones that they will already be familiar with.
-    The more pedantic style is a good default for our present
-    purposes. *)
+    The more pedantic style is a good default for our present purposes
+    because we're trying to be ultra-clear about the details. *)
 
 (* ================================================================= *)
 (** ** [Search] *)
@@ -827,36 +835,41 @@ Qed.
     to remember what theorems have been proven, much less what they
     are called.
 
-    Coq's [Search] command is quite helpful with this.  Let's say
-    you've forgotten the name of a theorem about [rev].  The command
-    [Search rev] will cause Coq to display a list of all theorems
-    involving [rev]. *)
+    Rocq's [Search] command is quite helpful with this.
 
+    Let's say you've forgotten the name of a theorem about [rev].  The
+    command [Search rev] will cause Rocq to display a list of all
+    theorems involving [rev]. *)
+
+Search rev.
 
 (** Or say you've forgotten the name of the theorem showing that plus
     is commutative.  You can use a pattern to search for all theorems
     involving the equality of two additions. *)
 
+Search (_ + _ = _ + _).
 
 (** You'll see a lot of results there, nearly all of them from the
     standard library.  To restrict the results, you can search inside
     a particular module: *)
 
+Search (_ + _ = _ + _) inside Induction.
 
 (** You can also make the search more precise by using variables in
     the search pattern instead of wildcards: *)
 
+Search (?x + ?y = ?y + ?x).
 
-(** The question mark in front of the variable is needed to indicate
-    that it is a variable in the search pattern, rather than a
-    variable that is expected to be in scope currently. *)
+(** (The question mark in front of the variable is needed to indicate
+    that it is a variable in the search pattern, rather than a defined
+    identifier that is expected to be in scope currently.) *)
 
 (** Keep [Search] in mind as you do the following exercises and
     throughout the rest of the book; it can save you a lot of time!
 
     Your IDE likely has its own functionality to help with searching.
-    For example, in ProofGeneral, you can run [Search] with [C-c C-a
-    C-a], and paste its response into your buffer with [C-c C-;]. *)
+    For example, in VSRocq, you can open a tab for performing searches
+    with [Command-Control-K]. *)
 
 (* ================================================================= *)
 (** ** List Exercises, Part 1 *)
@@ -868,33 +881,19 @@ Qed.
 Theorem app_nil_r : forall l : natlist,
   l ++ [] = l.
 Proof.
-  induction l; intros; simpl; try reflexivity.
-  rewrite IHl.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 
 Theorem rev_app_distr: forall l1 l2 : natlist,
   rev (l1 ++ l2) = rev l2 ++ rev l1.
 Proof.
-  induction l1; intros; simpl; try reflexivity.
-  - rewrite app_nil_r.
-    reflexivity.
-  - rewrite IHl1.
-    rewrite app_assoc.
-    reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 
 (** An _involution_ is a function that is its own inverse. That is,
     applying the function twice yield the original input. *)
 Theorem rev_involutive : forall l : natlist,
   rev (rev l) = l.
 Proof.
-  induction l; intros; simpl; try reflexivity.
-  rewrite rev_app_distr.
-  rewrite IHl.
-  simpl.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 
 (** There is a short solution to the next one.  If you find yourself
     getting tangled up, step back and try to look for a simpler
@@ -903,23 +902,14 @@ Qed.
 Theorem app_assoc4 : forall l1 l2 l3 l4 : natlist,
   l1 ++ (l2 ++ (l3 ++ l4)) = ((l1 ++ l2) ++ l3) ++ l4.
 Proof.
-  intros.
-  rewrite ! app_assoc.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 
 (** An exercise about your implementation of [nonzeros]: *)
 
 Lemma nonzeros_app : forall l1 l2 : natlist,
   nonzeros (l1 ++ l2) = (nonzeros l1) ++ (nonzeros l2).
 Proof.
-  induction l1; intros; simpl; try reflexivity.
-  destruct Nat.eqb.
-  - apply IHl1.
-  - rewrite IHl1.
-    simpl.
-    reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 2 stars, standard (eqblist)
@@ -928,37 +918,25 @@ Qed.
     lists of numbers for equality.  Prove that [eqblist l l]
     yields [true] for every list [l]. *)
 
-Fixpoint eqblist (l1 l2 : natlist) : bool :=
-  match l1, l2 with
-  | nil, nil => true
-  | hd1 :: tl1, hd2 :: tl2 =>
-    if eqb hd1 hd2 then
-      eqblist tl1 tl2
-    else
-      false
-  | _, _ => false
-  end.
+Fixpoint eqblist (l1 l2 : natlist) : bool
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_eqblist1 :
   (eqblist nil nil = true).
-Proof. simpl. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 Example test_eqblist2 :
   eqblist [1;2;3] [1;2;3] = true.
-Proof. reflexivity. Qed.
+(* FILL IN HERE *) Admitted.
 
 Example test_eqblist3 :
   eqblist [1;2;3] [1;2;4] = false.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 Theorem eqblist_refl : forall l:natlist,
   true = eqblist l l.
 Proof.
-  induction l; intros; simpl; try reflexivity.
-  rewrite eqb_refl.
-  rewrite IHl.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (* ================================================================= *)
@@ -971,8 +949,7 @@ Qed.
 Theorem count_member_nonzero : forall (s : bag),
   1 <=? (count 1 (1 :: s)) = true.
 Proof.
-  induction s; intros; simpl; try reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** The following lemma about [leb] might help you in the next
@@ -993,22 +970,19 @@ Proof.
 Theorem remove_does_not_increase_count: forall (s : bag),
   (count 0 (remove_one 0 s)) <=? (count 0 s) = true.
 Proof.
-  induction s; intros; simpl; try reflexivity.
-  destruct n; simpl.
-  - apply leb_n_Sn.
-  - rewrite IHs.
-    reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 3 stars, standard, optional (bag_count_sum)
 
     Write down an interesting theorem [bag_count_sum] about bags
     involving the functions [count] and [sum], and prove it using
-    Coq.  (You may find that the difficulty of the proof depends on
-    how you defined [count]!  Hint: If you defined [count] using
-    [=?] you may find it useful to know that [destruct] works on
-    arbitrary expressions, not just simple identifiers.)
+    Rocq.  (You may find that the difficulty of the proof depends on
+    how you defined [count]!
+
+    Hint: If you defined [count] using [=?] you may find it useful
+    to know that [destruct] works on arbitrary expressions, not just
+    simple identifiers.)
 *)
 (* FILL IN HERE
 
@@ -1016,20 +990,16 @@ Qed.
 
 (** **** Exercise: 3 stars, advanced (involution_injective) *)
 
-(** Prove that every involution is injective. Involutions were defined
-    above in [rev_involutive]. An _injective_ function is one-to-one:
-    it maps distinct inputs to distinct outputs, without any
-    collisions. *)
+(** Prove that every involution is injective.
+
+    Involutions were defined above in [rev_involutive]. An _injective_
+    function is one-to-one: it maps distinct inputs to distinct
+    outputs, without any collisions. *)
 
 Theorem involution_injective : forall (f : nat -> nat),
     (forall n : nat, n = f (f n)) -> (forall n1 n2 : nat, f n1 = f n2 -> n1 = n2).
 Proof.
-  intros.
-  rewrite H.
-  rewrite H with n1.
-  rewrite H0.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 
 (** [] *)
 
@@ -1037,26 +1007,13 @@ Qed.
 
     Prove that [rev] is injective. Do not prove this by induction --
     that would be hard. Instead, re-use the same proof technique that
-    you used for [involution_injective]. Do not try to use that
-    exercise directly as a lemma: the types are not the same. *)
+    you used for [involution_injective]. (But: Don't try to use that
+    exercise directly as a lemma: the types are not the same!) *)
 
 Theorem rev_injective : forall (l1 l2 : natlist),
   rev l1 = rev l2 -> l1 = l2.
 Proof.
-  assert (Hl: forall (f : natlist -> natlist),
-    (forall n : natlist, n = f (f n)) -> (forall n1 n2 : natlist, f n1 = f n2 -> n1 = n2)). {
-    clear.
-    intros.
-    rewrite H.
-    rewrite H with n1.
-    rewrite H0.
-    reflexivity.
-  }
-  apply Hl.
-  intros.
-  rewrite rev_involutive.
-  reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (* ################################################################# *)
@@ -1077,21 +1034,28 @@ Fixpoint nth_bad (l:natlist) (n:nat) : nat :=
   end.
 
 (** This solution is not so good: If [nth_bad] returns [42], we
-    can't tell whether that value actually appears on the input
-    without further processing. A better alternative is to change the
+    don't know whether that value actually appears in the input
+    or whether we gave bad arguments. A better alternative is to change the
     return type of [nth_bad] to include an error value as a possible
-    outcome. We call this type [natoption]. *)
+    outcome. We call this new type [natoption]. *)
 
 Inductive natoption : Type :=
   | Some (n : nat)
   | None.
 
+(* Note that we've capitalized the constructor names [None] and
+   [Some], following their definition in Rocq's standard library.  In
+   general, constructor (and variable) names can begin with either
+   capital or lowercase letters. *)
+
 (** We can then change the above definition of [nth_bad] to
     return [None] when the list is too short and [Some a] when the
     list has enough members and [a] appears at position [n]. We call
     this new function [nth_error] to indicate that it may result in an
-    error. As we see here, constructors of inductive definitions can
-    be capitalized. *)
+    error.
+
+    (As we see here, constructors of inductive definitions are allowed
+    to be be capitalized.) *)
 
 Fixpoint nth_error (l:natlist) (n:nat) : natoption :=
   match l with
@@ -1110,8 +1074,8 @@ Example test_nth_error3 : nth_error [4;5;6;7] 9 = None.
 Proof. reflexivity. Qed.
 
 (** (In the HTML version, the boilerplate proofs of these
-    examples are elided.  Click on a box if you want to see one.)
-*)
+    examples are elided.  Click on a box if you want to see the
+    details.) *)
 
 (** The function below pulls the [nat] out of a [natoption], returning
     a supplied default in the [None] case. *)
@@ -1127,20 +1091,17 @@ Definition option_elim (d : nat) (o : natoption) : nat :=
     Using the same idea, fix the [hd] function from earlier so we don't
     have to pass a default element for the [nil] case.  *)
 
-Definition hd_error (l : natlist) : natoption :=
-  match l with
-  | nil => None
-  | hd :: tl => Some hd
-  end.
+Definition hd_error (l : natlist) : natoption
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
 
 Example test_hd_error1 : hd_error [] = None.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 Example test_hd_error2 : hd_error [1] = Some 1.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 Example test_hd_error3 : hd_error [5;6] = Some 5.
-Proof. reflexivity. Qed.
+ (* FILL IN HERE *) Admitted.
 
 (** [] *)
 
@@ -1151,8 +1112,7 @@ Proof. reflexivity. Qed.
 Theorem option_elim_hd : forall (l:natlist) (default:nat),
   hd default l = option_elim default (hd_error l).
 Proof.
-  induction l; intros; simpl; try reflexivity.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 End NatList.
@@ -1161,7 +1121,7 @@ End NatList.
 (** * Partial Maps *)
 
 (** As a final illustration of how data structures can be defined in
-    Coq, here is a simple _partial map_ data type, analogous to the
+    Rocq, here is a simple _partial map_ data type, analogous to the
     map or dictionary data structures found in most programming
     languages. *)
 
@@ -1186,9 +1146,7 @@ Definition eqb_id (x1 x2 : id) :=
 (** **** Exercise: 1 star, standard (eqb_id_refl) *)
 Theorem eqb_id_refl : forall x, eqb_id x x = true.
 Proof.
-  induction x; intros; simpl; try reflexivity.
-  apply eqb_refl.
-Qed.
+  (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** Now we define the type of partial maps: *)
@@ -1234,10 +1192,7 @@ Theorem update_eq :
   forall (d : partial_map) (x : id) (v: nat),
     find x (update d x v) = Some v.
 Proof.
-  induction x; intros; simpl; try reflexivity.
-  rewrite eqb_refl.
-  reflexivity.
-Qed.
+ (* FILL IN HERE *) Admitted.
 (** [] *)
 
 (** **** Exercise: 1 star, standard (update_neq) *)
@@ -1245,27 +1200,8 @@ Theorem update_neq :
   forall (d : partial_map) (x y : id) (o: nat),
     eqb_id x y = false -> find x (update d y o) = find x d.
 Proof.
-  induction x; intros; simpl; try reflexivity.
-  simpl in H.
-  rewrite H.
-  reflexivity.
-Qed.
+ (* FILL IN HERE *) Admitted.
 (** [] *)
 End PartialMap.
 
-(** **** Exercise: 2 stars, standard, optional (baz_num_elts)
-
-    Consider the following inductive definition: *)
-
-Inductive baz : Type :=
-  | Baz1 (x : baz)
-  | Baz2 (y : baz) (b : bool).
-
-(** How _many_ elements does the type [baz] have? (Explain in words,
-    in a comment.) *)
-
-(* FILL IN HERE *)
-
-(** [] *)
-
-(* 2022-08-08 17:13 *)
+(* 2026-01-07 13:17 *)
