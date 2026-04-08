@@ -243,24 +243,34 @@ Proof.
 Theorem mul_0_r : forall n:nat,
   n * 0 = 0.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite -> IHn'. reflexivity.
+Qed.
 
 Theorem plus_n_Sm : forall n m : nat,
   S (n + m) = n + (S m).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n m. induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite -> IHn'. reflexivity. 
+Qed.
 
 Theorem add_comm : forall n m : nat,
   n + m = m + n.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n m. induction n as [| n' IHn'].
+    -   simpl. rewrite -> add_0_r. reflexivity.
+    -   simpl. rewrite -> IHn'. rewrite -> plus_n_Sm. reflexivity.
+Qed.
 
 Theorem add_assoc : forall n m p : nat,
   n + (m + p) = (n + m) + p.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros n m p. induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite -> IHn'. reflexivity.
+Qed.
 (** **** Exercise: 2 stars, standard (double_plus)
 
     Consider the following function, which doubles its argument: *)
@@ -275,8 +285,10 @@ Fixpoint double (n:nat) :=
 
 Lemma double_plus : forall n, double n = n + n .
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n. induction n as [| n' IHn'].
+    -   reflexivity.
+    -   simpl. rewrite -> IHn'. rewrite -> plus_n_Sm. reflexivity.
+Qed.
 
 (** **** Exercise: 2 stars, standard (eqb_refl)
 
@@ -286,8 +298,10 @@ Proof.
 Theorem eqb_refl : forall n : nat,
   (n =? n) = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n. induction n as [| n' IHn'].
+    -   simpl. reflexivity. 
+    -   simpl. rewrite -> IHn'. reflexivity.
+Qed.
 
 (** **** Exercise: 2 stars, standard, optional (even_S)
 
@@ -301,8 +315,10 @@ Proof.
 Theorem even_S : forall n : nat,
   even (S n) = negb (even n).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n. induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   rewrite -> IHn'. rewrite -> negb_involutive. simpl. reflexivity.
+Qed.
 
 (* ################################################################# *)
 (** * Proofs Within Proofs *)
@@ -324,7 +340,6 @@ Proof.
   - reflexivity.
   - rewrite add_comm. simpl. rewrite add_comm. reflexivity.
 Qed.
-
 (** The tactic [replace e1 with e2] tactic introduces two subgoals.
 
     The first subgoal is the same as the one at the point where we
@@ -488,7 +503,23 @@ Proof.
 
     Theorem: Addition is commutative.
 
-    Proof: (* FILL IN HERE *)
+    Proof: By induction on n.
+
+    First, suppose n = 0. We must show that
+        0 + m = m + 0.
+    By the definition of +, the left-hand side simplifies to m. 
+    This equals the right-hand side (m + 0) by the previously proved lemma (adding zero to the right).
+
+    Next, suppose n = S n', where
+        n' + m = m + n'.
+    We must now show that
+        (S n') + m = m + (S n').
+    By the definition of +, the left-hand side simplifies to
+        S (n' + m).
+    By the induction hypothesis, we can rewrite this as
+        S (m + n').
+    Finally, by the previously proved lemma `plus_n_Sm`, we know that S (m + n') is exactly equal to m + (S n'). 
+    Thus, the two sides are equal. Qed.
 *)
 
 (* Do not modify the following line: *)
@@ -503,7 +534,20 @@ Definition manual_grade_for_add_comm_informal : option (nat*string) := None.
 
     Theorem: [(n =? n) = true] for any [n].
 
-    Proof: (* FILL IN HERE *)
+    Proof: By induction on n.
+
+    First, suppose n = 0. We must show that
+        (0 =? 0) = true.
+    This follows directly from the definition of =? (boolean equality on natural numbers).
+
+    Next, suppose n = S n', where
+        (n' =? n') = true.
+    We must now show that
+        (S n' =? S n') = true.
+    By the definition of =?, comparing two successors evaluates to comparing their predecessors. Thus, the left-hand side simplifies to
+        (n' =? n').
+    By the induction hypothesis, we know that this evaluates exactly to true. 
+    Thus, the two sides are equal. Qed.
 *)
 
 (* Do not modify the following line: *)
@@ -521,8 +565,10 @@ Definition manual_grade_for_eqb_refl_informal : option (nat*string) := None.
 Theorem add_shuffle3 : forall n m p : nat,
   n + (m + p) = m + (n + p).
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+    intros . replace (m + p) with (p + m).
+    -   rewrite add_assoc. rewrite add_comm. reflexivity.
+    -   rewrite add_comm. reflexivity.
+Qed.
 (** Now prove commutativity of multiplication.  You will probably want
     to look for (or define and prove) a "helper" theorem to be used in
     the proof of this one. Hint: what is [n * (1 + k)]? *)
@@ -530,8 +576,10 @@ Proof.
 Theorem mul_comm : forall m n : nat,
   m * n = n * m.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . induction n as [| n' IHn'].
+    -   rewrite mul_0_r. reflexivity.
+    -   simpl. rewrite <- mult_n_Sm. rewrite add_comm. rewrite IHn'. reflexivity.
+Qed.
 
 (** **** Exercise: 3 stars, standard, optional (more_exercises)
 
@@ -546,26 +594,35 @@ Proof.
 Theorem leb_refl : forall n:nat,
   (n <=? n) = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. induction n as [| n' IHn'].
+    -   reflexivity.
+    -   simpl. rewrite IHn'. reflexivity.
+Qed.
 
 Theorem zero_neqb_S : forall n:nat,
   0 =? (S n) = false.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. simpl. reflexivity.
+Qed.
 
 Theorem andb_false_r : forall b : bool,
   andb b false = false.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros b. destruct b.
+    -   reflexivity.
+    -   reflexivity.
+Qed.
 
 Theorem S_neqb_0 : forall n:nat,
   (S n) =? 0 = false.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. simpl. reflexivity.
+Qed.
 
 Theorem mult_1_l : forall n:nat, 1 * n = n.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. simpl. rewrite add_0_r. reflexivity.
+Qed.
 
 Theorem all3_spec : forall b c : bool,
   orb
@@ -574,19 +631,28 @@ Theorem all3_spec : forall b c : bool,
          (negb c))
   = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros b c. destruct b.
+    -   destruct c.
+        +   reflexivity.
+        +   reflexivity.
+    -   reflexivity.
+Qed.
 
 Theorem mult_plus_distr_r : forall n m p : nat,
   (n + m) * p = (n * p) + (m * p).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite IHn'. rewrite add_assoc. reflexivity.
+Qed.
 
 Theorem mult_assoc : forall n m p : nat,
   n * (m * p) = (n * m) * p.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros . induction n as [| n' IHn'].
+    -   reflexivity.
+    -   simpl. rewrite IHn'. rewrite mult_plus_distr_r. reflexivity.
+Qed.
 (* ################################################################# *)
 (** * Nat to Bin and Back to Nat *)
 
@@ -602,11 +668,19 @@ Inductive bin : Type :=
     from [Basics].  That will make it possible for this file to
     be graded on its own. *)
 
-Fixpoint incr (m:bin) : bin
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Fixpoint incr (m:bin) : bin :=
+    match m with
+    | Z => B1 Z
+    | B0 n => B1 n
+    | B1 n => B0 (incr n)
+    end. 
 
-Fixpoint bin_to_nat (m:bin) : nat
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Fixpoint bin_to_nat (m:bin) : nat :=
+    match m with
+    | Z => O
+    | B0 n => bin_to_nat n + bin_to_nat n
+    | B1 n => S (bin_to_nat n + bin_to_nat n)
+    end.
 
 (** In [Basics], we did some unit testing of [bin_to_nat], but we
     didn't prove its correctness. Now we'll do so. *)
@@ -634,7 +708,11 @@ Fixpoint bin_to_nat (m:bin) : nat
 Theorem bin_to_nat_pres_incr : forall b : bin,
   bin_to_nat (incr b) = 1 + bin_to_nat b.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction b as [|b1 IHb1|b2 IHb2].
+    -   simpl. reflexivity.
+    -   simpl. reflexivity.
+    -   simpl. rewrite IHb2. simpl. rewrite <- plus_n_Sm. reflexivity.
+Qed.
 
 (** [] *)
 
@@ -642,9 +720,11 @@ Proof.
 
 (** Write a function to convert natural numbers to binary numbers. *)
 
-Fixpoint nat_to_bin (n:nat) : bin
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
-
+Fixpoint nat_to_bin (n:nat) : bin :=
+    match n with
+    |   O => Z
+    |   S n' => incr(nat_to_bin n')
+    end.
 (** Prove that, if we start with any [nat], convert it to [bin], and
     convert it back, we get the same [nat] which we started with.
 
@@ -657,7 +737,10 @@ Fixpoint nat_to_bin (n:nat) : bin
 
 Theorem nat_bin_nat : forall n, bin_to_nat (nat_to_bin n) = n.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite bin_to_nat_pres_incr. simpl. rewrite IHn'. reflexivity.
+Qed.
 
 (** [] *)
 
@@ -682,25 +765,32 @@ Abort.
 
 Lemma double_incr : forall n : nat, double (S n) = S (S (double n)).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . simpl. reflexivity. 
+Qed.
 
 (** Now define a similar doubling function for [bin]. *)
 
-Definition double_bin (b:bin) : bin
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Definition double_bin (b:bin) : bin :=
+    match b with
+    |   Z => Z
+    |   _ => B0 b
+    end.
 
 (** Check that your function correctly doubles zero. *)
 
 Example double_bin_zero : double_bin Z = Z.
-(* FILL IN HERE *) Admitted.
+intros . simpl. reflexivity. Qed.
 
 (** Prove this lemma, which corresponds to [double_incr]. *)
 
 Lemma double_incr_bin : forall b,
     double_bin (incr b) = incr (incr (double_bin b)).
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+    intros . destruct b as [| b1| b2].
+    -   simpl. reflexivity.
+    -   simpl. reflexivity.
+    -   simpl. reflexivity.
+Qed.
 (** [] *)
 
 (** Let's return to our desired theorem: *)
@@ -720,7 +810,7 @@ Abort.
     [double_bin] that might have failed to satisfy [double_bin_zero]
     yet otherwise seem correct. *)
 
-(* FILL IN HERE *)
+(* Z     B0 Z     B0 B0 Z*)
 
 (** To solve that problem, we can introduce a _normalization_ function
     that selects the simplest [bin] out of all the equivalent
@@ -737,8 +827,16 @@ Abort.
     end of the [bin] and _only_ processes each bit only once. Do not
     try to "look ahead" at future bits. *)
 
-Fixpoint normalize (b:bin) : bin
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Fixpoint normalize (b:bin) : bin :=
+    match b with
+    |   Z => Z
+    |   B1 b' => B1 (normalize b')
+    |   B0 b' => 
+        match (normalize b') with
+        |   Z => Z
+        |   b'' => B0 b''
+        end
+    end.
 
 (** It would be wise to do some [Example] proofs to check that your definition of
     [normalize] works the way you intend before you proceed. They won't be graded,
@@ -755,10 +853,29 @@ Fixpoint normalize (b:bin) : bin
     progress. We have one lemma for the [B0] case (which also makes
     use of [double_incr_bin]) and another for the [B1] case. *)
 
+Lemma nat_to_bin_double : forall n,
+    nat_to_bin (n + n) = double_bin (nat_to_bin n).
+Proof.
+    intros . induction n as [| n' IHn'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite <- plus_n_Sm. simpl. rewrite IHn'. rewrite double_incr_bin. reflexivity.
+Qed.
+
 Theorem bin_nat_bin : forall b, nat_to_bin (bin_to_nat b) = normalize b.
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+    intros . induction b as [| b' IHb'| b' IHb'].
+    -   simpl. reflexivity.
+    -   simpl. rewrite nat_to_bin_double. rewrite IHb'. 
+        destruct (normalize b').
+        +   simpl. reflexivity.
+        +   simpl. reflexivity.
+        +   simpl. reflexivity.
+    -   simpl. rewrite nat_to_bin_double. rewrite IHb'.
+        destruct (normalize b').
+        +   simpl. reflexivity.
+        +   simpl. reflexivity.
+        +   simpl. reflexivity.
+Qed.
 (** [] *)
 
 (* 2026-01-07 13:17 *)
