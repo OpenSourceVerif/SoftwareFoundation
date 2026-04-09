@@ -5,3 +5,4 @@ This repo is just for personal SF coq exercises.
 | Basics | Y | |
 | Induction | Y | |
 | Lists | Y | |
+| Poly | Y | |
