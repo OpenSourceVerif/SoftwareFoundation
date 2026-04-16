@@ -6,3 +6,4 @@ This repo is just for personal SF coq exercises.
 | Induction | Y | |
 | Lists | Y | |
 | Poly | Y | |
+| Tactics | Y | |
