@@ -7,3 +7,4 @@ This repo is just for personal SF coq exercises.
 | Lists | Y | |
 | Poly | Y | |
 | Tactics | Y | |
+| Logic | Y | |
