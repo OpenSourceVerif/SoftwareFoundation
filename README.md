@@ -8,3 +8,4 @@ This repo is just for personal SF coq exercises.
 | Poly | Y | |
 | Tactics | Y | |
 | Logic | Y | |
+| IndProp | Y | some exercises undo |

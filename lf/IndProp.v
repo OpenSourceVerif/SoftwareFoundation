@@ -2,6 +2,7 @@
 
 Set Warnings "-notation-overridden".
 From LF Require Export Logic.
+From Coq Require Import Lia.
 
 (* ################################################################# *)
 (** * Inductively Defined Propositions *)
@@ -569,8 +570,10 @@ Qed.
 Theorem ev_double : forall n,
   ev (double n).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . induction n as [| n' IHn'].
+    -   simpl. apply ev_0.
+    -   simpl. apply ev_SS. apply IHn'.
+Qed.
 
 (* ================================================================= *)
 (** ** Constructing Evidence for Permutations *)
@@ -610,14 +613,19 @@ Qed.
 (** **** Exercise: 1 star, standard (Perm3) *)
 Lemma Perm3_ex1 : Perm3 [1;2;3] [2;3;1].
 Proof.
-  (* FILL IN HERE *) Admitted.
+    apply (perm3_trans _ [2;1;3] _ 
+            (perm3_swap12 _ _ _)
+            (perm3_swap23 _ _ _)).
+Qed.
 
 Lemma Perm3_refl : forall (X : Type) (a b c : X),
   Perm3 [a;b;c] [a;b;c].
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros . 
+    apply (perm3_trans _ [b;a;c] _ 
+            (perm3_swap12 _ _ _)
+            (perm3_swap12 _ _ _)).
+Qed.
 (* ################################################################# *)
 (** * Using Evidence in Proofs *)
 
@@ -683,8 +691,10 @@ Lemma le_inversion : forall (n m : nat),
   le n m ->
   (n = m) \/ (exists m', m = S m' /\ le n m').
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . destruct H as [ |m' H'] eqn:E.
+    -   left. reflexivity.
+    -   right. exists m'. split. reflexivity. apply H'.
+Qed.
 
 (** We can use the inversion lemma that we proved above to help
     structure proofs: *)
@@ -716,7 +726,7 @@ Qed.
 Theorem evSS_ev' : forall n,
   ev (S (S n)) -> ev n.
 Proof.
-  intros n E.  inversion E as [| n' E' Hnn'].
+  intros n E.  inversion E as [| n' E' Hnn'].  
   (* We are in the [E = ev_SS n' E'] case now. *)
   apply E'.
 Qed.
@@ -744,8 +754,8 @@ Proof. intros H. inversion H. Qed.
 Theorem SSSSev__even : forall n,
   ev (S (S (S (S n)))) -> ev n.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . inversion H as [|n' [ | n'' H''] Hnn']. apply H''.
+Qed.
 
 (** **** Exercise: 1 star, standard (ev5_nonsense)
 
@@ -754,8 +764,9 @@ Proof.
 Theorem ev5_nonsense :
   ev 5 -> 2 + 2 = 9.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . inversion H as [|n' [|n'' E'' ] Hnn'].
+    inversion E''.
+Qed.
 
 (** The [inversion] tactic does quite a bit of work. For
     example, when applied to an equality assumption, it does the work
@@ -914,17 +925,20 @@ Qed.
 (** **** Exercise: 2 stars, standard (ev_sum) *)
 Theorem ev_sum : forall n m, ev n -> ev m -> ev (n + m).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros n m H. induction H as [| n' H' IHn'].
+    -   simpl. intros . apply H.
+    -   simpl. intros . apply IHn' in H. apply ev_SS. apply H.
+Qed.
 (** **** Exercise: 3 stars, advanced, especially useful (ev_ev__ev) *)
 Theorem ev_ev__ev : forall n m,
   ev (n+m) -> ev n -> ev m.
   (* Hint: There are two pieces of evidence you could attempt to induct upon
       here. If one doesn't work, try the other. *)
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . induction H0 as [| n' H' IHn'].
+    -   simpl in H. apply H.
+    -   apply IHn'. simpl in H. inversion H. apply H1.
+Qed.
 
 (** **** Exercise: 3 stars, standard, optional (ev_plus_plus)
 
@@ -935,8 +949,24 @@ Proof.
 Theorem ev_plus_plus : forall n m p,
   ev (n+m) -> ev (n+p) -> ev (m+p).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros. 
+    assert (H_sum: ev((n + m) + (n + p))).
+    {
+        apply (ev_sum (n + m) (n + p)); assumption.
+    }
+    assert (Heq: (n+m) + (n+p) = (n+n) + (m+p)).
+    {
+        rewrite add_assoc.
+        rewrite <- (add_assoc n m n).
+        rewrite (add_comm m n).
+        rewrite (add_assoc n n m).
+        rewrite <- add_assoc.
+        reflexivity.
+    }
+    rewrite Heq in H_sum.
+    apply ev_ev__ev with (n := n+n).
+    apply H_sum. rewrite <- double_plus. apply ev_double.
+Qed.
 
 (* ================================================================= *)
 (** ** Multiple Induction Hypotheses *)
@@ -1005,8 +1035,16 @@ Inductive ev' : nat -> Prop :=
 
 Theorem ev'_ev : forall n, ev' n <-> ev n.
 Proof.
- (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n. split.
+    -   intros H. induction H as [| | n' m' Hn' IHn' Hm' IHm'].
+        +   apply ev_0.
+        +   apply (ev_SS 0 ev_0).
+        +   apply (ev_sum n' m' IHn' IHm').
+    -   intros H. induction H as [| n' Hn' IHn'].
+        +   apply ev'_0.
+        +   assert (HTRANS : ((S (S n')) = 2 + n')). {reflexivity. }
+            rewrite HTRANS. apply (ev'_sum 2 n' ev'_2 IHn').
+Qed.
 
 (** We can do similar inductive proofs on the [Perm3] relation,
     which we defined earlier as follows: *)
@@ -1039,15 +1077,20 @@ Qed.
 Lemma Perm3_In : forall (X : Type) (x : X) (l1 l2 : list X),
     Perm3 l1 l2 -> In x l1 -> In x l2.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros X x l1 l2 E H. induction E as [a b c | a b c | l1 l2 l3 E12 IH12 E23 IH23].
+    -   simpl. simpl in H. rewrite or_assoc . rewrite or_comm with (A := (b = x)) (B := (a = x)). rewrite <- or_assoc . apply H.
+    -   simpl. simpl in H. rewrite or_assoc with (P := (c = x)) (Q := (b = x)) (R := False). rewrite or_comm with (A := (c = x)) (B := (b = x)). rewrite <- or_assoc . apply H.
+    -   apply IH23. apply IH12. apply H.
+Qed.
 (** **** Exercise: 1 star, standard, optional (Perm3_NotIn) *)
 Lemma Perm3_NotIn : forall (X : Type) (x : X) (l1 l2 : list X),
     Perm3 l1 l2 -> ~In x l1 -> ~In x l2.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros X x l1 l2 E H. induction E as [a b c | a b c | l1 l2 l3 E12 IH12 E23 IH23].
+    -   simpl. simpl in H. rewrite or_assoc . rewrite or_comm with (A := (b = x)) (B := (a = x)). rewrite <- or_assoc . apply H.
+    -   simpl. simpl in H. rewrite or_assoc with (P := (c = x)) (Q := (b = x)) (R := False). rewrite or_comm with (A := (c = x)) (B := (b = x)). rewrite <- or_assoc . apply H.
+    -   apply IH23. apply IH12. apply H.
+Qed.
 
 (** **** Exercise: 2 stars, standard, optional (NotPerm3)
 
@@ -1055,8 +1098,14 @@ Proof.
     of the lemmas above, like [Perm3_In] can be useful for this. *)
 Example Perm3_example2 : ~ Perm3 [1;2;3] [1;2;4].
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros H.
+    assert (H1 : In 3 [1;2;3]).
+    { simpl. right. right. left. reflexivity. }
+    assert (H2 : In 3 [1;2;4]).
+    { apply (Perm3_In nat 3 [1;2;3] [1;2;4] H H1). }
+    simpl in H2. 
+    destruct H2 as [H0 | [H0 | [H0 | H0]]]; try discriminate; destruct H0.
+Qed.
 
 (* ################################################################# *)
 (** * Exercising with Inductive Relations *)
@@ -1150,28 +1199,43 @@ End Playground.
 (** **** Exercise: 3 stars, standard, especially useful (le_facts) *)
 Lemma le_trans : forall m n o, m <= n -> n <= o -> m <= o.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction H0 as [|o' H0' IH0'].
+    -   apply H. 
+    -   apply le_S. apply IH0'.
+Qed.
 
 Theorem O_le_n : forall n,
   0 <= n.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction n as [| n' IHn'].
+    -   apply le_n.
+    -   apply le_S. apply IHn'.
+Qed.
 
 Theorem n_le_m__Sn_le_Sm : forall n m,
   n <= m -> S n <= S m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction H as [|m' H' IHm'].
+    -   apply le_n.
+    -   apply le_S. apply IHm'.
+Qed.
 
 Theorem Sn_le_Sm__n_le_m : forall n m,
   S n <= S m -> n <= m.
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+    intros . inversion H.
+    -   apply le_n.
+    -   apply (le_trans _ (S n) _).
+        +   apply (le_S n n (le_n n)).
+        +   apply H1.
+Qed.
 Theorem le_plus_l : forall a b,
   a <= a + b.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros. induction b as [| b' IHb'].
+    -   rewrite <- plus_n_O. apply le_n.
+    -   rewrite <- plus_n_Sm. apply le_S. apply IHb'.
+Qed.
 
 (** **** Exercise: 2 stars, standard, especially useful (plus_le_facts1) *)
 
@@ -1179,14 +1243,35 @@ Theorem plus_le : forall n1 n2 m,
   n1 + n2 <= m ->
   n1 <= m /\ n2 <= m.
 Proof.
- (* FILL IN HERE *) Admitted.
+    intros . split.
+    -   induction n2 as [| n2' IHn2'].
+        +   rewrite <- plus_n_O in H. apply H.
+        +   apply IHn2'. apply (le_trans _ (S (n1 + n2')) _).
+            *   apply le_S. apply le_n.
+            *   rewrite plus_n_Sm. apply H.
+    -   induction n1 as [| n1' IHn1'].
+        +   rewrite <- plus_O_n in H. apply H.
+        +   apply IHn1'. apply (le_trans _ (S (n1' + n2)) _).
+            *   apply le_S. apply le_n.
+            *   rewrite <- plus_Sn_m. apply H.
+Qed.
 
 Theorem plus_le_cases : forall n m p q,
   n + m <= p + q -> n <= p \/ m <= q.
   (** Hint: May be easiest to prove by induction on [n]. *)
 Proof.
-(* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n m. induction n as [| n' IHn'].
+    -   intros. left. apply le_0_n.
+    -   intros. destruct p.
+        +   right. apply (le_trans m (S n' + m) q).
+            *   rewrite add_comm. apply le_plus_l.
+            *   apply H.
+        +   rewrite plus_Sn_m in H. rewrite plus_Sn_m in H.
+            apply Sn_le_Sm__n_le_m in H.
+            apply (IHn' p q) in H as [H1 | H2].
+            *   left. apply n_le_m__Sn_le_Sm. apply H1.
+            *   right. assumption.
+Qed.    
 
 (** **** Exercise: 2 stars, standard, especially useful (plus_le_facts2) *)
 
@@ -1194,64 +1279,100 @@ Theorem plus_le_compat_l : forall n m p,
   n <= m ->
   p + n <= p + m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction H as [| m' H' IH'].
+    -   apply le_n.
+    -   apply (le_trans _ (p + m') _).
+        +   apply IH'.
+        +   rewrite <- plus_n_Sm. apply le_S. apply le_n.
+Qed.
 
 Theorem plus_le_compat_r : forall n m p,
   n <= m ->
   n + p <= m + p.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction H as [| m' H' IH'].
+    -   apply le_n.
+    -   apply (le_trans _ (m' + p) _).
+        +   apply IH'.
+        +   rewrite plus_Sn_m. apply le_S. apply le_n.
+Qed.
 
 Theorem le_plus_trans : forall n m p,
   n <= m ->
   n <= m + p.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
-
+    intros . induction p as [| p' IHp'].
+    -   rewrite <- plus_n_O. apply H.
+    -   rewrite <- plus_n_Sm. apply le_S. apply IHp'.
+Qed.
 (** **** Exercise: 3 stars, standard, optional (lt_facts) *)
 Theorem lt_ge_cases : forall n m,
   n < m \/ n >= m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros .
+    unfold ge. unfold lt. induction m as [| m' [H|H]].
+    -   right. apply le_0_n.
+    -   left. apply (le_trans _ m' _). apply H. apply le_S. apply le_n.
+    -   inversion H.
+        +   left. apply le_n.
+        +   right. apply n_le_m__Sn_le_Sm. apply H0.
+Qed.
 
 Theorem n_lt_m__n_le_m : forall n m,
   n < m ->
   n <= m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . unfold lt in H. apply (le_trans _ (S n) _).
+    -   apply le_S. apply le_n.
+    -   apply H.
+Qed.
 
 Theorem plus_lt : forall n1 n2 m,
   n1 + n2 < m ->
   n1 < m /\ n2 < m.
 Proof.
-(* FILL IN HERE *) Admitted.
-(** [] *)
+    unfold lt. intros . rewrite <- plus_Sn_m in H. induction H as [| m' Hm' [IH1 IH2]].
+    -   split. apply le_plus_l. rewrite plus_Sn_m. rewrite plus_n_Sm. rewrite add_comm. apply le_plus_l.
+    -   split. 
+        +   apply (le_trans _ m' _). apply IH1. apply le_S. apply le_n.
+        +   apply (le_trans _ m' _). apply IH2. apply le_S. apply le_n.
+Qed.
 
 (** **** Exercise: 4 stars, standard, optional (leb_le) *)
 Theorem leb_complete : forall n m,
   n <=? m = true -> n <= m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. induction n as [| n' IHn'].
+    -   intros . apply le_0_n.
+    -   intros . destruct m.
+        +   discriminate.
+        +   apply n_le_m__Sn_le_Sm. apply IHn'. simpl in H. apply H.
+Qed.
 
 Theorem leb_correct : forall n m,
   n <= m ->
   n <=? m = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros n. induction n as [| n' IHn'].
+    -   reflexivity.
+    -   intros . destruct m.
+        +   inversion H.
+        +   simpl. apply IHn'. apply Sn_le_Sm__n_le_m. apply H.
+Qed.
 
 (** Hint: The next two can easily be proved without using [induction]. *)
 
 Theorem leb_iff : forall n m,
   n <=? m = true <-> n <= m.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    split. apply leb_complete. apply leb_correct.
+Qed.
 
 Theorem leb_true_trans : forall n m o,
   n <=? m = true -> m <=? o = true -> n <=? o = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . apply leb_iff. apply leb_iff in H. apply leb_iff in H0. apply (le_trans n m o H H0).
+Qed.
 
 Module R.
 
@@ -1274,11 +1395,11 @@ Inductive R : nat -> nat -> nat -> Prop :=
 
     - If we dropped constructor [c5] from the definition of [R],
       would the set of provable propositions change?  Briefly (1
-      sentence) explain your answer.
+      sentence) explain your answer. no  change c2 c3 
 
     - If we dropped constructor [c4] from the definition of [R],
       would the set of provable propositions change?  Briefly (1
-      sentence) explain your answer. *)
+      sentence) explain your answer.  no *) 
 
 (* FILL IN HERE *)
 
@@ -1292,13 +1413,28 @@ Definition manual_grade_for_R_provability : option (nat*string) := None.
     Figure out which function; then state and prove this equivalence
     in Rocq. *)
 
-Definition fR : nat -> nat -> nat
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Definition fR : nat -> nat -> nat := plus.
 
 Theorem R_equiv_fR : forall m n o, R m n o <-> fR m n = o.
 Proof.
-(* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . split.
+    -   intros . induction H as [| m' n' o' H' IH'| m' n' o' H' IH'| m' n' o' H' IH'| m' n' o' H' IH'].
+        +   reflexivity.
+        +   simpl. f_equal. apply IH'.
+        +   unfold fR. rewrite <- plus_n_Sm. f_equal. assumption.
+        +   unfold fR in IH'. simpl in IH'. injection IH' as IH'. rewrite <- plus_n_Sm in IH'. injection IH' as IH'. apply IH'.
+        +   unfold fR. rewrite add_comm. apply IH'.
+    -   intros . rewrite <- H.
+        clear H.
+        induction m as [| m' IHm'].
+        +   simpl. assert (R_0_n_n : forall n, R 0 n n).
+            {   intros .    induction n0 as [| n' IHn'].
+                -   apply c1.
+                -   apply c3. apply IHn'. 
+            }
+            apply R_0_n_n.
+        +   simpl. apply c2. apply IHm'.
+Qed.
 
 End R.
 
@@ -1341,27 +1477,41 @@ End R.
       subsequence of [l3], then [l1] is a subsequence of [l3]. *)
 
 Inductive subseq : list nat -> list nat -> Prop :=
-(* FILL IN HERE *)
-.
+    | sub_empty : forall l, subseq [] l
+    | sub_inc   : forall x l1 l2, subseq l1 l2 -> subseq (x :: l1) (x :: l2)
+    | sub_skip  : forall x l1 l2, subseq l1 l2 -> subseq l1 (x :: l2).
 
 Theorem subseq_refl : forall (l : list nat), subseq l l.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction l as [|x l' IHl'].
+    -   apply sub_empty.
+    -   apply sub_inc. apply IHl'.
+Qed.
 
 Theorem subseq_app : forall (l1 l2 l3 : list nat),
   subseq l1 l2 ->
   subseq l1 (l2 ++ l3).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . induction H as [|x l1' l2' H' IH'|x l1' l2' H' IH'].
+    -   apply sub_empty.
+    -   simpl. apply sub_inc. apply IH'.
+    -   simpl. apply sub_skip. apply IH'.
+Qed.
 
 Theorem subseq_trans : forall (l1 l2 l3 : list nat),
   subseq l1 l2 ->
   subseq l2 l3 ->
   subseq l1 l3.
 Proof.
-  (* Hint: be careful about what you are doing induction on and which
-     other things need to be generalized... *)
-  (* FILL IN HERE *) Admitted.
+    intros l1 l2 l3 H12 H23. generalize dependent l1.
+    induction H23 as [l3'|x l2' l3' H' IH'|x l2' l3' H' IH']; intros .
+    -   inversion H12. apply sub_empty.
+    -   inversion H12; subst.
+        +   apply sub_empty.
+        +   apply sub_inc. apply (IH' l0 H1).
+        +   apply sub_skip. apply (IH' l1 H1).
+    -   apply sub_skip. apply IH'. apply H12.
+Qed.
 (** [] *)
 
 (** **** Exercise: 2 stars, standard, optional (R_provability2)
@@ -1389,13 +1539,12 @@ Proof.
     between every pair of natural numbers. *)
 
 Inductive total_relation : nat -> nat -> Prop :=
-  (* FILL IN HERE *)
-.
+    | tot : forall n m : nat, total_relation n m.
 
 Theorem total_relation_is_total : forall n m, total_relation n m.
   Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    apply tot.
+Qed.
 
 (** **** Exercise: 2 stars, standard, optional (empty_relation)
 
@@ -1408,8 +1557,7 @@ Inductive empty_relation : nat -> nat -> Prop :=
 
 Theorem empty_relation_is_empty : forall n m, ~ empty_relation n m.
   Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . unfold not. intros . inversion H. Qed.
 
 (* ################################################################# *)
 (** * Case Study: Regular Expressions *)
@@ -1634,13 +1782,17 @@ Qed.
 Lemma EmptySet_is_empty : forall T (s : list T),
   ~ (s =~ EmptySet).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros T s H. inversion H.
+Qed. 
 
 Lemma MUnion' : forall T (s : list T) (re1 re2 : reg_exp T),
   s =~ re1 \/ s =~ re2 ->
   s =~ Union re1 re2.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros T s re1 re2 [H | H].
+    -   apply MUnionL. apply H.
+    -   apply MUnionR. apply H.
+Qed.
 
 (** The next lemma is stated in terms of the [fold] function from the
     [Poly] chapter: If [ss : list (list T)] represents a sequence of
@@ -1651,8 +1803,12 @@ Lemma MStar' : forall T (ss : list (list T)) (re : reg_exp T),
   (forall s, In s ss -> s =~ re) ->
   fold app ss [] =~ Star re.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros T ss. induction ss as [| h ss' IHss'].
+    -   intros . simpl. apply MStar0.
+    -   intros . simpl. apply MStarApp.
+        +   apply H. left. reflexivity.
+        +   apply IHss'. intros . apply H. right. apply H0.
+Qed.
 
 (** **** Exercise: 2 stars, standard, optional (EmptyStr_not_needed)
 
@@ -1665,7 +1821,8 @@ Definition EmptyStr' {T:Type} := @Star T (EmptySet).
    the same strings as the [EmptyStr] constructor. *)
 
 (* FILL IN HERE
-
+    Lemma EmptyStr_not_needed : forall T (s : list T),
+        s =~ EmptyStr <-> s =~ EmptyStr'.
     [] *)
 
 (** Since the definition of [exp_match] has a recursive
@@ -1754,14 +1911,51 @@ Qed.
     regular expression matches some string. Prove that your function
     is correct. *)
 
-Fixpoint re_not_empty {T : Type} (re : reg_exp T) : bool
-  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+Fixpoint re_not_empty {T : Type} (re : reg_exp T) : bool :=
+    match re with
+    | EmptySet => false
+    | EmptyStr => true
+    | Char x => true
+    | App r1 r2 => (re_not_empty r1) && (re_not_empty r2)
+    | Union r1 r2 => (re_not_empty r1) || (re_not_empty r2)
+    | Star r => true
+    end.
 
 Lemma re_not_empty_correct : forall T (re : reg_exp T),
   (exists s, s =~ re) <-> re_not_empty re = true.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . split.
+    -   intros [s H]. 
+        induction H as [| x'
+                        | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
+                        | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
+                        | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2].
+        +   reflexivity.
+        +   reflexivity.
+        +   simpl. rewrite IH1. rewrite IH2. reflexivity.
+        +   simpl. rewrite IH. reflexivity.
+        +   simpl. rewrite IH. rewrite orb_true_iff. right. reflexivity.
+        +   simpl. reflexivity.
+        +   simpl. reflexivity.
+    -   intros . induction re.
+        +   discriminate.
+        +   exists []. apply MEmpty.
+        +   exists [t]. apply MChar.
+        +   simpl in H. 
+            apply andb_true_iff in H as [H1 H2].
+            apply IHre1 in H1 as [s1 H_match1].
+            apply IHre2 in H2 as [s2 H_match2].
+            exists (s1 ++ s2).
+            apply MApp.
+            *   exact H_match1.
+            *   exact H_match2.
+        +   simpl in H. apply orb_true_iff in H as [H1 | H2].
+            *   apply IHre1 in H1 as [s1 H_match1].
+                exists s1. apply MUnionL. apply H_match1.
+            *   apply IHre2 in H2 as [s2 H_match2].
+                exists s2. apply MUnionR. apply H_match2.
+        +   exists []. apply MStar0.
+Qed.
 
 (* ================================================================= *)
 (** ** The [remember] Tactic *)
@@ -1897,7 +2091,26 @@ Lemma MStar'' : forall T (s : list T) (re : reg_exp T),
     s = fold app ss []
     /\ forall s', In s' ss -> s' =~ re.
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros T s re H1.
+    remember (Star re) as re' eqn:Heq.
+    induction H1 as [|x'|s1 re1 s2' re2 Hmatch1 IH1 Hmatch2 IH2
+                    |s1 re1 re2 Hmatch IH|re1 s2' re2 Hmatch IH
+                    |re''|s1 s2' re'' Hmatch1 IH1 Hmatch2 IH2].
+    -   discriminate.
+    -   discriminate.
+    -   discriminate.
+    -   discriminate.
+    -   discriminate.
+    -   exists []. simpl. split. reflexivity. intros . destruct H.
+    -   inversion Heq; subst.
+        apply IH2 in Heq as [ss' [H_fold H_in_ss']].
+        exists (s1 :: ss'). split.
+        +   simpl. rewrite H_fold. reflexivity.
+        +   intros s' [H_eq | H_in_old].
+            *   subst. apply Hmatch1.
+            *   apply H_in_ss'. apply H_in_old.
+Qed.
+    
 (** [] *)
 
 (* ================================================================= *)
@@ -2029,8 +2242,8 @@ Lemma weak_pumping_char : forall (T : Type) (x : T),
     s2 <> [ ] /\
     (forall m : nat, s1 ++ napp m s2 ++ s3 =~ Char x).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . simpl in H. inversion H. inversion H1. Qed.
+
 
 (** **** Exercise: 3 stars, standard (weak_pumping_app) *)
 Lemma weak_pumping_app : forall (T : Type)
@@ -2053,16 +2266,29 @@ Lemma weak_pumping_app : forall (T : Type)
     s3 <> [ ] /\
     (forall m : nat, s0 ++ napp m s3 ++ s4 =~ App re1 re2).
 Proof.
-  simpl. intros T s1 s2 re1 re2 Hmatch1 Hmatch2 IH1 IH2 Hlen.
-  assert (H : pumping_constant re1 <= length s1 \/
-              pumping_constant re2 <= length s2).
-  {
-    (* FILL IN HERE *) admit.
-  }
-  (* FILL IN HERE *) Admitted.
+    simpl. intros T s1 s2 re1 re2 Hmatch1 Hmatch2 IH1 IH2 Hlen.
+    assert (H : pumping_constant re1 <= length s1 \/
+                pumping_constant re2 <= length s2).
+    {
+        rewrite app_length in Hlen.
+        lia.
+    }
+    destruct H as [H | H].
+    -   apply IH1 in H as [spre [smid [spst [H_eq [H_neq H_pump]]]]].
+        exists spre, smid, (spst ++ s2). split.
+        rewrite H_eq. repeat rewrite app_assoc. reflexivity.
+        split. apply H_neq.
+        intros m. repeat rewrite app_assoc. rewrite <- app_assoc with (l := spre). apply MApp.
+        apply H_pump. apply Hmatch2.
+    -   apply IH2 in H as [spre [smid [spst [H_eq [H_neq H_pump]]]]].
+        exists (s1 ++ spre), smid, spst. split.
+        rewrite H_eq. repeat rewrite app_assoc. reflexivity.
+        split. apply H_neq.
+        intros m. rewrite <- app_assoc with (l := s1). apply MApp.
+        assumption. apply H_pump.
+    Qed.
 (** [] *)
 
-(** **** Exercise: 3 stars, standard (weak_pumping_union_l) *)
 Lemma weak_pumping_union_l : forall T (s1 : list T) (re1 re2 : reg_exp T),
   s1 =~ re1 ->
   (pumping_constant re1 <= length s1 ->
@@ -2076,13 +2302,17 @@ Lemma weak_pumping_union_l : forall T (s1 : list T) (re1 re2 : reg_exp T),
     s2 <> [ ] /\
     (forall m : nat, s0 ++ napp m s2 ++ s3 =~ Union re1 re2).
 Proof.
-  simpl. intros T s1 re1 re2 Hmatch IH Hlen.
-  assert (H : pumping_constant re1 <= length s1).
-  {
-    (* FILL IN HERE *) admit.
-  }
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    simpl. intros T s1 re1 re2 Hmatch IH Hlen.
+    assert (H : pumping_constant re1 <= length s1).
+    {
+        apply (le_trans _ (pumping_constant re1 + pumping_constant re2) _).
+        -   apply le_plus_l.
+        -   apply Hlen.
+    }
+    apply IH in H as [spre [smid [spst [H_eq [H_neq H_pump]]]]].
+    exists spre, smid, spst. split. apply H_eq. split. apply H_neq. 
+    intros . apply MUnionL. apply H_pump.
+Qed.
 
 Lemma weak_pumping_union_r : forall T (s2 : list T) (re1 re2 : reg_exp T),
   s2 =~ re2 ->
@@ -2097,8 +2327,17 @@ Lemma weak_pumping_union_r : forall T (s2 : list T) (re1 re2 : reg_exp T),
     s0 <> [ ] /\
     (forall m : nat, s1 ++ napp m s0 ++ s3 =~ Union re1 re2).
 Proof.
-  (* Symmetric to the previous... *)
-  (* FILL IN HERE *) Admitted.
+    simpl. intros T s2 re1 re2 Hmatch IH Hlen.
+    assert (H : pumping_constant re2 <= length s2).
+    {
+        apply (le_trans _ (pumping_constant re1 + pumping_constant re2) _).
+        -   rewrite add_comm. apply le_plus_l.
+        -   apply Hlen.
+    }
+    apply IH in H as [spre [smid [spst [H_eq [H_neq H_pump]]]]].
+    exists spre, smid, spst. split. apply H_eq. split. apply H_neq. 
+    intros . apply MUnionR. apply H_pump.
+Qed.
 
 (** **** Exercise: 2 stars, standard, optional (weak_pumping_star_zero) *)
 Lemma weak_pumping_star_zero : forall T (re : reg_exp T),
@@ -2108,8 +2347,8 @@ Lemma weak_pumping_star_zero : forall T (re : reg_exp T),
     s2 <> [ ] /\
     (forall m : nat, s1 ++ napp m s2 ++ s3 =~ Star re).
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros . simpl in H. inversion H. apply pumping_constant_0_false in H1. destruct H1.
+Qed. 
 
 (** **** Exercise: 4 stars, standard, optional (weak_pumping_star_app)
 
@@ -2134,18 +2373,42 @@ Lemma weak_pumping_star_app : forall T (s1 s2 : list T) (re : reg_exp T),
     s3 <> [ ] /\
     (forall m : nat, s0 ++ napp m s3 ++ s4 =~ Star re).
 Proof.
-  simpl. intros T s1 s2 re Hmatch1 Hmatch2 IH1 IH2 Hlen.
-  rewrite app_length in *.
-  assert (Hs1re1 : length s1 = 0
-                \/ (length s1 <> 0 /\ length s1 < pumping_constant re)
-                \/ pumping_constant re <= length s1).
-  {
-    induction s1 as [| h s1' IHs1].
-    - (* FILL IN HERE *) admit.
-    - (* FILL IN HERE *) admit.
-  }
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    simpl. intros T s1 s2 re Hmatch1 Hmatch2 IH1 IH2 Hlen.
+    rewrite app_length in *.
+    assert (Hs1re1 : length s1 = 0
+                    \/ (length s1 <> 0 /\ length s1 < pumping_constant re)
+                    \/ pumping_constant re <= length s1).
+    {
+        lia.
+    }
+    destruct Hs1re1 as [H_empty | [ [H_not_empty H_short] | H_long ] ].
+    -   destruct s1 as [| h s1'].
+        +   simpl in Hlen. apply IH2 in Hlen as [s2_pre [s2_mid [s2_post [H_eq [H_neq H_pump]]]]].
+            exists s2_pre, s2_mid, s2_post.
+            split. exact H_eq.
+            split. exact H_neq.
+            exact H_pump.
+        +   discriminate H_empty.
+    -   exists [ ], s1, s2.
+        split. reflexivity.
+        split.
+        +   intro H_eq. rewrite H_eq in H_not_empty. simpl in H_not_empty.
+            apply H_not_empty. reflexivity.
+        +   intros m. induction m as [| m' IHm].
+            *   simpl. exact Hmatch2.
+            *   simpl. rewrite <- app_assoc. apply MStarApp.
+                --  exact Hmatch1.
+                --  exact IHm.
+    -   apply IH1 in H_long as [spre [smid [spst [H_eq [H_neq H_pump]]]]].
+        exists spre, smid, (spst ++ s2).
+        split.
+        +   rewrite H_eq. repeat rewrite app_assoc. reflexivity.
+        +   split.
+            *   exact H_neq.
+            *   intros m. repeat rewrite app_assoc. apply MStarApp.
+                --  rewrite <- app_assoc. apply H_pump.
+                --  exact Hmatch2.
+Qed.
 
 Lemma weak_pumping : forall T (re : reg_exp T) s,
   s =~ re ->
@@ -2279,7 +2542,10 @@ Qed.
 (** **** Exercise: 2 stars, standard, especially useful (reflect_iff) *)
 Theorem reflect_iff : forall P b, reflect P b -> (P <-> b = true).
 Proof.
-  (* FILL IN HERE *) Admitted.
+    intros . split.
+    -   intros . destruct H as [H_true | H_false]. reflexivity. apply H_false in H0. destruct H0.
+    -   intros . destruct H as [H_true | H_false]. apply H_true. discriminate.
+Qed.
 (** [] *)
 
 (** We can think of [reflect] as a variant of the usual "if and only
@@ -2337,9 +2603,14 @@ Fixpoint count n l :=
 Theorem eqbP_practice : forall n l,
   count n l = 0 -> ~(In n l).
 Proof.
-  intros n l Hcount. induction l as [| m l' IHl'].
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+    intros n l. induction l as [| m l' IHl'].
+    -   simpl. unfold not. intros . destruct H0.
+    -   intros Hcount. simpl in Hcount. simpl. destruct (eqbP n m) as [EQ | NEQ].
+        +   discriminate.
+        +   intros [H_eq | H_in].
+            *   apply NEQ. symmetry. apply H_eq.
+            *   apply NEQ. simpl in Hcount. apply IHl' in Hcount. apply Hcount in H_in as [].
+Qed. 
 
 (** This small example shows reflection giving us a small gain in
     convenience; in larger developments, using [reflect] consistently
@@ -2371,8 +2642,10 @@ Proof.
     [nostutter]. *)
 
 Inductive nostutter {X:Type} : list X -> Prop :=
- (* FILL IN HERE *)
-.
+    | nostutter_nil : nostutter []
+    | nostutter_one : forall (x : X), nostutter [x]
+    | nostutter_cons : forall (x y : X) (l : list X), 
+      x <> y -> nostutter (y :: l) -> nostutter (x :: y :: l).
 (** Make sure each of these tests succeeds, but feel free to change
     the suggested proof (in comments) if the given one doesn't work
     for you.  Your definition might be different from ours and still
@@ -2384,34 +2657,29 @@ Inductive nostutter {X:Type} : list X -> Prop :=
     example with more basic tactics.)  *)
 
 Example test_nostutter_1: nostutter [3;1;4;1;5;6].
-(* FILL IN HERE *) Admitted.
-(*
+
   Proof. repeat constructor; apply eqb_neq; auto.
   Qed.
-*)
 
 Example test_nostutter_2:  nostutter (@nil nat).
-(* FILL IN HERE *) Admitted.
-(*
+
   Proof. repeat constructor; apply eqb_neq; auto.
   Qed.
-*)
+
 
 Example test_nostutter_3:  nostutter [5].
-(* FILL IN HERE *) Admitted.
-(*
+
   Proof. repeat constructor; auto. Qed.
-*)
+
 
 Example test_nostutter_4:      not (nostutter [3;1;1;4]).
-(* FILL IN HERE *) Admitted.
-(*
+
   Proof. intro.
   repeat match goal with
     h: nostutter _ |- _ => inversion h; clear h; subst
   end.
   contradiction; auto. Qed.
-*)
+
 
 (* Do not modify the following line: *)
 Definition manual_grade_for_nostutter : option (nat*string) := None.
@@ -2447,8 +2715,11 @@ Definition manual_grade_for_nostutter : option (nat*string) := None.
     others.  Do this with an inductive relation, not a [Fixpoint].  *)
 
 Inductive merge {X:Type} : list X -> list X -> list X -> Prop :=
-(* FILL IN HERE *)
-.
+  | merge_empty : merge [] [] []
+  | merge_left  : forall (x : X) (l1 l2 l : list X), 
+                    merge l1 l2 l -> merge (x :: l1) l2 (x :: l)
+  | merge_right : forall (x : X) (l1 l2 l : list X), 
+                    merge l1 l2 l -> merge l1 (x :: l2) (x :: l).
 
 Theorem merge_filter : forall (X : Set) (test: X->bool) (l l1 l2 : list X),
   merge l1 l2 l ->
@@ -2456,10 +2727,11 @@ Theorem merge_filter : forall (X : Set) (test: X->bool) (l l1 l2 : list X),
   All (fun n => test n = false) l2 ->
   filter test l = l1.
 Proof.
-  (* FILL IN HERE *) Admitted.
-
-(* FILL IN HERE *)
-
+  intros X test l l1 l2 Hmerge. induction Hmerge as [| x l1' l2' l' Hmerge_sub IH | x l1' l2' l' Hmerge_sub IH].
+  - intros . simpl. reflexivity.
+  - simpl. intros [H1 H2] H3. rewrite H1. apply (IH H2) in H3. rewrite H3. reflexivity.
+  - simpl. intros H3 [H1 H2]. rewrite H1. apply (IH H3 H2).
+Qed.
 (** [] *)
 
 (** **** Exercise: 5 stars, advanced, optional (filter_challenge_2)
@@ -2497,18 +2769,25 @@ Proof.
 *)
 
 Inductive pal {X:Type} : list X -> Prop :=
-(* FILL IN HERE *)
-.
+  | pal_nil : pal []
+  | pal_one : forall x : X, pal [x]
+  | pal_wrap : forall (x : X) (l : list X), 
+                 pal l -> pal (x :: l ++ [x]).
 
 Theorem pal_app_rev : forall (X:Type) (l : list X),
   pal (l ++ (rev l)).
 Proof.
-  (* FILL IN HERE *) Admitted.
-
+  intros . induction l as [|x l' IHl'].
+  - simpl. constructor.
+  - simpl. rewrite app_assoc. apply pal_wrap. apply IHl'.
+Qed.
 Theorem pal_rev : forall (X:Type) (l: list X) , pal l -> l = rev l.
 Proof.
-  (* FILL IN HERE *) Admitted.
-(** [] *)
+  intros . induction H as [|x' |x' l' H IH].
+  - reflexivity.
+  - reflexivity.
+  - simpl. rewrite rev_app_distr with (l1 := l'). simpl. rewrite <- IH. reflexivity.
+Qed. 
 
 (** **** Exercise: 5 stars, standard, optional (palindrome_converse)
 
